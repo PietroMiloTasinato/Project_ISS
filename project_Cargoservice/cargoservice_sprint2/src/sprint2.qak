@@ -20,6 +20,7 @@ Dispatch stop_blinking:stop_blinking(ARG)
 Request detect_container:detect_container(ARG)
 Reply container_detected:container_detected(ARG) for detect_container
 Reply sonar_timeout:sonar_timeout(ARG) for detect_container
+Reply sonar_failure:sonar_failure(ARG) for detect_container
 
 Dispatch setrobotstate: setpos(X,Y,D)
 Request moverobot: moverobot(TARGETX, TARGETY,STEPTIME)
@@ -34,8 +35,7 @@ Dispatch link_webgui:link_webgui(ARG)
 
 Context ctx_cargoservice ip [host="localhost" port=8000]
 //Context ctx_hold ip [host="127.0.0.1" port=8001]
-//Context ctx_led ip [host="172.28.0.4" port=8002]
-//Context ctx_sonar ip [host="172.28.0.5" port=8003]
+Context ctx_picow ip [host="localhost" port=8012]
 Context ctx_smartrobot ip [host="127.0.0.1" port=8020]
 
 ExternalQActor robotsmart context ctx_smartrobot
@@ -67,15 +67,16 @@ QActor cargoservice context ctx_cargoservice{
             Slot_id = ""
             Target = ""
             Robot_path.clear()
+            
 		#]
 		
 		
-        forward led_mock -m stop_blinking:stop_blinking(0)
+        forward led_handler -m stop_blinking:stop_blinking(0)
 	    
 		println("CARGOSERVICE | Ready") color green
 	} Transition t0
 		whenRequest request_to_load -> start_engage
-		// whenMsg out_of_service -> ...
+		// whenMsg out_of_service
 		
 	State start_engage{
 	} Goto retry_state
@@ -121,7 +122,7 @@ QActor cargoservice context ctx_cargoservice{
 			forward hold -m change_slot_status:change_slot_status($Slot_id, BOOKED)
 			replyTo request_to_load with engaged:engaged($Slot_id)
 			// Start blinking the led
-			forward led_mock -m start_blinking:start_blinking(0)
+			forward led_handler -m start_blinking:start_blinking(0)
 			
 		}
 	} Goto request_sonar
@@ -129,7 +130,7 @@ QActor cargoservice context ctx_cargoservice{
 	// rilevamento container
 	State request_sonar {
 
-        request sonar_mock -m detect_container:detect_container(0)
+        request sonar_handler -m detect_container:detect_container(0)
 
     } Goto wait_sonar
 
@@ -430,41 +431,62 @@ QActor io_port context ctx_cargoservice {
     } Goto idle
 }
 
-QActor sonar_mock context ctx_cargoservice{
+QActor sonar_handler context ctx_picow{
 	
 	[# 
-		val Timeout = 30000L 
-		var success = true
+		// connection to the picow
+        val PicoHost = "172.20.10.2"
+		val PicoPort = 8012
+		val ReadTimeoutMs = 180000
+		var answer = ""
+		try {
+				java.net.Socket().use { sock ->
+					println(sock::class)
+					sock.connect(java.net.InetSocketAddress(PicoHost, PicoPort), 5000)
+					sock.soTimeout = ReadTimeoutMs
+				}
+			} catch (e: Exception) {
+				print("connection error")
+			}
 	#]
 	
 	State idle initial{
-		println("SONAR_MOCK | Ready") color green
+		println("SONAR_HANDLER | Ready") color green
 	} Transition t0
 		whenRequest detect_container -> measuring
 	
 	State measuring{
 		
-		if[# success #]{
-			println("SONAR_MOCK | Container detected") color green
+		[#
+			answer = try{ 
+				sock.getOutputStream().write("detect_container\n".toByteArray())
+					sock.getOutputStream().flush()
+					sock.getInputStream().bufferedReader().readLine() ?: ""
+					}
+				catch(e: Exception){
+					print("connection error");""
+				}
+		#]		
+		
+		if[# answer == "container_detected" #]{
+			println("SONAR_Handler | Container detected") color green
 			replyTo detect_container with container_detected:container_detected(0)
 		}
 		
 	} Goto idle
-        if [# success #]
-        else wait_timeout
         
     State wait_timeout {
 
-        println("SONAR_MOCK | Waiting for container")
+        println("SONAR_HANDLER | Waiting for container")
             color yellow
 
-    } Transition t1
-        whenTimeVar Timeout -> handle_timeout
+    }
+
     
 	
 	State handle_timeout{
 		
-		println("SONAR_MOCK | Detection timeout") color red
+		println("SONAR_HANDLER | Detection timeout") color red
 		replyTo detect_container with sonar_timeout:sonar_timeout(0)
 		
 	} Goto idle
@@ -472,11 +494,11 @@ QActor sonar_mock context ctx_cargoservice{
 	
 } 
 
-QActor led_mock context ctx_cargoservice {
+QActor led_handler context ctx_picow{
 	
 	State off initial {
 		
-		println("LED_MOCK | Off") color red
+		println("led_handler | Off") color red
 		
 	} Transition t0
 		whenMsg start_blinking -> on
@@ -484,7 +506,7 @@ QActor led_mock context ctx_cargoservice {
 		
 	State on {
 		
-		println("LED_MOCK | Blinking") color green
+		println("led_handler | Blinking") color green
 		
 	} Transition t1 
 		whenMsg stop_blinking -> off

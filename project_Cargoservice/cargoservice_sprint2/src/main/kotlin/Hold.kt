@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder
 import main.kotlin.serializer.HoldDeserializer
 import main.kotlin.serializer.gson
 import java.io.File
+import java.nio.file.Paths
 
 class Hold(
     private val slotMap: Map<String, ISlot>,
@@ -31,7 +32,12 @@ class Hold(
 
     companion object{
 
-        val DEFAULT_CONFIG_FILE = File("src\\main\\resources\\HoldMap.json")
+        val DEFAULT_CONFIG_FILE = File(Paths.get(
+                    "src",
+                    "main",
+                    "resources",
+                    "HoldMap.json"
+                ).toString())
 
         fun createHoldFromConfig(file: File = DEFAULT_CONFIG_FILE): Hold {
             val json = file.readText()
