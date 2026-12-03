@@ -22,6 +22,9 @@ Reply container_detected:container_detected(ARG) for detect_container
 Reply sonar_timeout:sonar_timeout(ARG) for detect_container
 Reply sonar_failure:sonar_failure(ARG) for detect_container
 
+Request recalibrate_sonar:recalibrate_sonar(ARG)
+Reply sonar_recalibrated:sonar_recalibrated(ARG) for recalibrate_sonar
+
 Dispatch setrobotstate: setpos(X,Y,D)
 Request moverobot: moverobot(TARGETX, TARGETY,STEPTIME)
 Reply moverobotdone  :  moverobotdone(ARG) for moverobot
@@ -30,11 +33,11 @@ Request setdirection:dir(D)
 Reply setdirectiondone : pos(PX,PY) for setdirection
 
 Event ioport_occupied:io_port_occupied(ARG)
+Event out_of_service:out_of_service(ARG)
 Dispatch press_button:press_button(ARG) //simulazione della pressione del pulsante IOPort
 Dispatch link_webgui:link_webgui(ARG)
 
 Context ctx_cargoservice ip [host="localhost" port=8000]
-//Context ctx_hold ip [host="127.0.0.1" port=8001]
 Context ctx_picow ip [host="localhost" port=8012]
 Context ctx_smartrobot ip [host="127.0.0.1" port=8020]
 
@@ -60,6 +63,7 @@ QActor cargoservice context ctx_cargoservice{
 	
 	//attesa di una nuova richiesta
 	State disengaged{
+		
 		[# 
 			Is_engaged = false
 			Direction = ""
@@ -70,15 +74,19 @@ QActor cargoservice context ctx_cargoservice{
             
 		#]
 		
+		if [# System_out_of_service #]{
+			emit out_of_service:out_of_service(0)
+		}
 		
         forward led_handler -m stop_blinking:stop_blinking(0)
 	    
 		println("CARGOSERVICE | Ready") color green
 	} Transition t0
 		whenRequest request_to_load -> start_engage
-		// whenMsg out_of_service
+		whenReply sonar_recalibrated -> sonar_reset
 		
 	State start_engage{
+		
 	} Goto retry_state
 		if [# Io_port_occupied || System_out_of_service #]
 		else ask_slot
@@ -109,14 +117,16 @@ QActor cargoservice context ctx_cargoservice{
         replyTo request_to_load with rejected:rejected(0)
 
     } Goto disengaged
-		
+
 	// accettazione del caricamento
 	State engaged{
 		onMsg(slot_assigned:slot_assigned(ID)){
+			
 			[# 
 				Slot_id = payloadArg(0)
 				Robot_path.addAll(listOf("ioport", "slot5", Slot_id, "home"))
 			#]
+			
 			println("CARGOSERVICE | Slot assigned: $Slot_id") color yellow
 			// prenotazione dello slot: FREE -> BOOKED (ask_for_slot e' in sola lettura)
 			forward hold -m change_slot_status:change_slot_status($Slot_id, BOOKED)
@@ -139,7 +149,8 @@ QActor cargoservice context ctx_cargoservice{
 
     } Transition t2
         whenReply container_detected -> container_ready
-        whenReply sonar_timeout -> sonar_timeout_state
+        whenReply sonar_timeout -> handle_sonar_timeout
+        whenReply sonar_failure -> handle_sonar_failure
   
     
     State container_ready {
@@ -150,11 +161,22 @@ QActor cargoservice context ctx_cargoservice{
 
     } Goto check_target
     
-    State sonar_timeout_state {
+    State handle_sonar_timeout {
     	forward hold -m change_slot_status:change_slot_status($Slot_id, FREE)
-        println("CARGOSERVICE | Sonar timeout") color yellow
+    	//println("CARGOSERVICE | Sonar timeout") color yellow
 
     } Goto disengaged
+	
+	State handle_sonar_failure {
+		[# System_out_of_service = true #]
+		request sonar_handler -m recalibrate_sonar:recalibrate_sonar(0)
+		
+	} Goto disengaged
+	
+	State sonar_reset{
+		[# System_out_of_service = false #]
+		
+	} Goto disengaged
 	
 	// gestione del percorso robot	
 	State check_target{} Goto loading_completed if [# Robot_path.isEmpty() #] else get_point
@@ -431,87 +453,92 @@ QActor io_port context ctx_cargoservice {
     } Goto idle
 }
 
-QActor sonar_handler context ctx_picow{
-	
-	[# 
-		// connection to the picow
-        val PicoHost = "172.20.10.2"
-		val PicoPort = 8012
-		val ReadTimeoutMs = 180000
-		var answer = ""
-		try {
-				java.net.Socket().use { sock ->
-					println(sock::class)
-					sock.connect(java.net.InetSocketAddress(PicoHost, PicoPort), 5000)
-					sock.soTimeout = ReadTimeoutMs
-				}
-			} catch (e: Exception) {
-				print("connection error")
-			}
-	#]
+QActor sonar_handler context ctx_cargoservice{	
+
+	// connection to the picow
+	[# val Conn = unibo.basicomm23.utils.ConnectionFactory.createClientSupport23(unibo.basicomm23.msg.ProtocolType.tcp, "172.20.10.2", "8012") #]
 	
 	State idle initial{
 		println("SONAR_HANDLER | Ready") color green
 	} Transition t0
-		whenRequest detect_container -> measuring
+		whenRequest detect_container -> estimating_distance
+		whenRequest recalibrate_sonar -> recalibrating
 	
-	State measuring{
-		
+	State estimating_distance{
+
 		[#
-			answer = try{ 
-				sock.getOutputStream().write("detect_container\n".toByteArray())
-					sock.getOutputStream().flush()
-					sock.getInputStream().bufferedReader().readLine() ?: ""
-					}
-				catch(e: Exception){
-					print("connection error");""
-				}
-		#]		
-		
-		if[# answer == "container_detected" #]{
-			println("SONAR_Handler | Container detected") color green
+			val msg = unibo.basicomm23.utils.CommUtils.buildRequest("sonar_handler", "start_measure", "start_measure", "picow")
+			var reply = Conn?.request(msg)
+			val msgId = reply?.msgId() ?: ""
+		#]
+
+		if[# msgId == "p_container_detected" #] {
+			println("SONAR_HANDLER | Container detected") color green
 			replyTo detect_container with container_detected:container_detected(0)
 		}
+		else {
+			if[# msgId == "p_sonar_timeout" #]{
+				println("SONAR_HANDLER | timeout") color yellow
+				replyTo detect_container with sonar_timeout:sonar_timeout(0)
+			}
+			else {
+				if[# msgId == "p_sonar_failure" #]{
+					
+					println("SONAR_HANDLER | failure") color red
+					replyTo detect_container with sonar_failure:sonar_failure(0)
+				}
+			
+			}
 		
+		}
+	
 	} Goto idle
         
-    State wait_timeout {
-
-        println("SONAR_HANDLER | Waiting for container")
-            color yellow
-
-    }
-
-    
-	
-	State handle_timeout{
+	State recalibrating {
 		
-		println("SONAR_HANDLER | Detection timeout") color red
-		replyTo detect_container with sonar_timeout:sonar_timeout(0)
+		println("SONAR_HANDLER | Sonar recalibration") color green
+		[#
+			val msg = unibo.basicomm23.utils.CommUtils.buildRequest("sonar_handler", "recalibrate_sonar", "recalibrate_sonar", "picow")
+			var reply = Conn?.request(msg)
+			println(reply)
+			val msgId = reply?.msgId() ?: ""
+		#]
 		
-	} Goto idle
-	
-	
-} 
+		if[# msgId == "p_sonar_recalibrated" #] {
+			println("SONAR_HANDLER | Sonar operational") color green
+			replyTo recalibrate_sonar with sonar_recalibrated:sonar_recalibrated(0)
+		}
+	}
+}
 
-QActor led_handler context ctx_picow{
+QActor led_handler context ctx_cargoservice{
+	
+	[# val Conn = unibo.basicomm23.utils.ConnectionFactory.createClientSupport23(unibo.basicomm23.msg.ProtocolType.tcp, "172.20.10.2", "8014") #]
 	
 	State off initial {
 		
-		println("led_handler | Off") color red
-		
+		println("LED_HANDLER | Off") color red
+		[#
+			val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("led_handler", "stop_blink", "stop_blink", "picow")
+			Conn?.forward(msg)
+		#]
 	} Transition t0
 		whenMsg start_blinking -> on
 		whenMsg stop_blinking -> off
 		
 	State on {
 		
-		println("led_handler | Blinking") color green
+		println("LED_HANDLER | Blinking") color green
+		[#
+			val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("led_handler", "blink_led", "blink_led", "picow")
+			Conn?.forward(msg)
+		#]
 		
-	} Transition t1 
+		
+	} Transition t1
 		whenMsg stop_blinking -> off
-        whenMsg start_blinking -> on
-	
+		whenMsg start_blinking -> on
+		
 }
 
 

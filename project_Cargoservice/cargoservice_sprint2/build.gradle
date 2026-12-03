@@ -216,6 +216,14 @@ task hold(type: JavaExec) {
     main = 'it.unibo.ctx_hold.MainCtx_holdKt'
 }
 
+
+task webgui(type: JavaExec) {
+    group = "Execution"
+    description = "Run the main class with JavaExecTask"
+    classpath = sourceSets.main.runtimeClasspath
+    main = 'webserver.WebServer'
+}
+
 /*
 //TODO
 tasks.register('copyReport', Copy) {

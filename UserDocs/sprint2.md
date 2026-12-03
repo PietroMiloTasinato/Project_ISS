@@ -52,7 +52,7 @@ Per ciascun dispositivo riproponiamo le domande che lo Sprint0 poneva per i macr
 
 - `D < DFREE/2` per un tempo ragionevole (per esempio 3 secondi): container presente nell'area del sensore;
 - `D > DFREE` per almeno 3 secondi: _Out of service_ (possibile guasto del sonar);
-- `DFREE/2 ≤ D ≤ DFREE`: il testo non dice nulla.
+- `DFREE/2 ≤ D ≤ DFREE`: il sonar funziona correttamente ma il container non è ancora stato rilevato.
 
 **Led:** Il LED embedded del Pico W lampeggia per tutta la durata dello stato _engaged_, cioè dall'accettazione della richiesta fino al ritorno in _disengaged_.
 
@@ -68,11 +68,10 @@ La numerazione prosegue quella dello Sprint1 (Q1–Q7). Ogni punto è un'**assun
 
 | #   | Domanda                                                                                                    | Assunzione provvisoria                                                                |
 | --- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Q8  | Quanto vale `DFREE`? Che cosa significa una misura con `DFREE/2 ≤ D ≤ DFREE`?                              | _TODO_: valore da concordare; la zona intermedia non cambia lo stato noto del sistema |
+| Q8  | Quanto vale `DFREE`?                               | _TODO_: valore da concordare; la zona intermedia non cambia lo stato noto del sistema |
 | Q9  | Lo stato _Out of service_ è reversibile? Quando `D` rientra nel campo, il servizio riparte?                | Sì: dopo una misura valida si torna a `Service working`                               |
-| Q10 | Che cosa accade se il sonar va _Out of service_ mentre un carico è in corso?                               | _TODO_: il carico in corso prosegue e solo le nuove richieste ricevono `retrylater`?  |
-| Q11 | Il display mostra lo stato di ciascuno slot (`FREE`, `BOOKED`, `OCCUPIED`) o solo quanti slot sono liberi? | Stato di ciascuno slot                                                                |
-| Q12 | Sono previsti più client Web GUI contemporanei?                                                            | Sì, tutti ricevono gli stessi aggiornamenti del display                               |
+| Q10 | Il display mostra lo stato di ciascuno slot (`FREE`, `BOOKED`, `OCCUPIED`) o solo quanti slot sono liberi? | Stato di ciascuno slot                                                                |
+| Q11 | Sono previsti più client Web GUI contemporanei?                                                            | Sì, tutti ricevono gli stessi aggiornamenti del display                               |
 
 ## Analisi del Problema
 
@@ -118,9 +117,8 @@ Punti da sviluppare:
 - vocabolario dei messaggi definitivo;
 - modifiche al `cargoservice` (gestione di `System_out_of_service`, timeout di consegna, nuovi eventi);
 - attore di collegamento con il Pico W;
-- programma MicroPython del Pico W (sonar HC-SR04 e led);
+- programma Python del Pico W (sonar HC-SR04 e led);
 - Web GUI (`webgui.html`, `websocket.js`) e web server;
-- simulatore del Pico W per lo sviluppo senza hardware. (?)
 
 ## Testing
 
@@ -141,7 +139,7 @@ Punti da sviluppare:
 
 - ambiente del robot (`robotsmart26.yaml`), come nello Sprint1;
 - Context `ctx_cargoservice` e web server (la porta 8010 del web server è quella dello scheletro del progetto);
-- preparazione del Pico W: firmware MicroPython e caricamento del programma (Protobook, capitolo _PicoW_);
+- preparazione del Pico W: firmware, MicroPython e caricamento del programma (Protobook, capitolo _PicoW_);
 - Container Docker.
 
 ## Piano di lavoro

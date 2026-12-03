@@ -58,7 +58,11 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 						            Slot_id = ""
 						            Target = ""
 						            Robot_path.clear()
-						forward("stop_blinking", "stop_blinking(0)" ,"led_mock" ) 
+						            
+						if(  System_out_of_service  
+						 ){emit("out_of_service", "out_of_service(0)" ) 
+						}
+						forward("stop_blinking", "stop_blinking(0)" ,"led_handler" ) 
 						CommUtils.outgreen("CARGOSERVICE | Ready")
 						//genTimer( actor, state )
 					}
@@ -66,6 +70,7 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 					sysaction { //it:State
 					}	 	 
 					 transition(edgeName="t00",targetState="start_engage",cond=whenRequest("request_to_load"))
+					transition(edgeName="t01",targetState="sonar_reset",cond=whenReply("sonar_recalibrated"))
 				}	 
 				state("start_engage") { //this:State
 					action { //it:State
@@ -108,8 +113,8 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t11",targetState="engaged",cond=whenReply("slot_assigned"))
-					transition(edgeName="t12",targetState="hold_full",cond=whenReply("hold_full"))
+					 transition(edgeName="t12",targetState="engaged",cond=whenReply("slot_assigned"))
+					transition(edgeName="t13",targetState="hold_full",cond=whenReply("hold_full"))
 				}	 
 				state("hold_full") { //this:State
 					action { //it:State
@@ -131,7 +136,7 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 								CommUtils.outyellow("CARGOSERVICE | Slot assigned: $Slot_id")
 								forward("change_slot_status", "change_slot_status($Slot_id,BOOKED)" ,"hold" ) 
 								answer("request_to_load", "engaged", "engaged($Slot_id)"   )  
-								forward("start_blinking", "start_blinking(0)" ,"led_mock" ) 
+								forward("start_blinking", "start_blinking(0)" ,"led_handler" ) 
 						}
 						//genTimer( actor, state )
 					}
@@ -142,7 +147,7 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 				}	 
 				state("request_sonar") { //this:State
 					action { //it:State
-						request("detect_container", "detect_container(0)" ,"sonar_mock" )  
+						request("detect_container", "detect_container(0)" ,"sonar_handler" )  
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002
@@ -157,8 +162,9 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t23",targetState="container_ready",cond=whenReply("container_detected"))
-					transition(edgeName="t24",targetState="sonar_timeout_state",cond=whenReply("sonar_timeout"))
+					 transition(edgeName="t24",targetState="container_ready",cond=whenReply("container_detected"))
+					transition(edgeName="t25",targetState="handle_sonar_timeout",cond=whenReply("sonar_timeout"))
+					transition(edgeName="t26",targetState="handle_sonar_failure",cond=whenReply("sonar_failure"))
 				}	 
 				state("container_ready") { //this:State
 					action { //it:State
@@ -171,10 +177,30 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 					}	 	 
 					 transition( edgeName="goto",targetState="check_target", cond=doswitch() )
 				}	 
-				state("sonar_timeout_state") { //this:State
+				state("handle_sonar_timeout") { //this:State
 					action { //it:State
 						forward("change_slot_status", "change_slot_status($Slot_id,FREE)" ,"hold" ) 
-						CommUtils.outyellow("CARGOSERVICE | Sonar timeout")
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="disengaged", cond=doswitch() )
+				}	 
+				state("handle_sonar_failure") { //this:State
+					action { //it:State
+						 System_out_of_service = true  
+						request("recalibrate_sonar", "recalibrate_sonar(0)" ,"sonar_handler" )  
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="disengaged", cond=doswitch() )
+				}	 
+				state("sonar_reset") { //this:State
+					action { //it:State
+						 System_out_of_service = false  
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002
@@ -213,8 +239,8 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t35",targetState="move_robot",cond=whenReply("point_found"))
-					transition(edgeName="t36",targetState="retry_wait_point",cond=whenRequestGuarded("request_to_load",{ Io_port_occupied  
+					 transition(edgeName="t37",targetState="move_robot",cond=whenReply("point_found"))
+					transition(edgeName="t38",targetState="retry_wait_point",cond=whenRequestGuarded("request_to_load",{ Io_port_occupied  
 					}))
 				}	 
 				state("retry_wait_point") { //this:State
@@ -252,11 +278,11 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t47",targetState="moverobotdone",cond=whenReplyGuarded("moverobotdone",{ Direction.isNotBlank()  
+					 transition(edgeName="t49",targetState="moverobotdone",cond=whenReplyGuarded("moverobotdone",{ Direction.isNotBlank()  
 					}))
-					transition(edgeName="t48",targetState="setdirectiondone",cond=whenReplyGuarded("moverobotdone",{ Direction.isBlank()  
+					transition(edgeName="t410",targetState="setdirectiondone",cond=whenReplyGuarded("moverobotdone",{ Direction.isBlank()  
 					}))
-					transition(edgeName="t49",targetState="retry_wait_robot",cond=whenRequestGuarded("request_to_load",{ Io_port_occupied  
+					transition(edgeName="t411",targetState="retry_wait_robot",cond=whenRequestGuarded("request_to_load",{ Io_port_occupied  
 					}))
 				}	 
 				state("retry_wait_robot") { //this:State
@@ -278,7 +304,7 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t1010",targetState="setdirectiondone",cond=whenReply("setdirectiondone"))
+					 transition(edgeName="t1012",targetState="setdirectiondone",cond=whenReply("setdirectiondone"))
 				}	 
 				state("setdirectiondone") { //this:State
 					action { //it:State

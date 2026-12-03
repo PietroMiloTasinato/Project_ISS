@@ -45,8 +45,8 @@ class Io_port ( name: String, scope: CoroutineScope, isconfined: Boolean=false, 
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t014",targetState="handle_press",cond=whenDispatch("press_button"))
-					transition(edgeName="t015",targetState="link_webgui",cond=whenDispatch("link_webgui"))
+					 transition(edgeName="t016",targetState="handle_press",cond=whenDispatch("press_button"))
+					transition(edgeName="t017",targetState="link_webgui",cond=whenDispatch("link_webgui"))
 				}	 
 				state("link_webgui") { //this:State
 					action { //it:State
@@ -75,9 +75,9 @@ class Io_port ( name: String, scope: CoroutineScope, isconfined: Boolean=false, 
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t116",targetState="accepted",cond=whenReply("engaged"))
-					transition(edgeName="t117",targetState="rejected_state",cond=whenReply("rejected"))
-					transition(edgeName="t118",targetState="retry_state",cond=whenReply("retrylater"))
+					 transition(edgeName="t118",targetState="accepted",cond=whenReply("engaged"))
+					transition(edgeName="t119",targetState="rejected_state",cond=whenReply("rejected"))
+					transition(edgeName="t120",targetState="retry_state",cond=whenReply("retrylater"))
 				}	 
 				state("accepted") { //this:State
 					action { //it:State

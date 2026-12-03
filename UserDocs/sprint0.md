@@ -87,12 +87,12 @@ Seguendo i requisiti del committente, abbiamo individuato i seguenti **macrocomp
   - **slot** numerati dall'1 al 4
   - **container**
 - **cargorobot**
-- **sonar**
 - **IOPort**
+- **sonar**
 - **display**
 - **led**
 
-In particolare, **hold, slot e container** non sono macrocomponenti autonomi ma entità del dominio: sono trattati nella sezione dedicata al **cargoservice**, che ne gestisce la rappresentazione.
+In particolare, **hold, slot e container** non sono macrocomponenti autonomi ma componenti del modello di dominio,  gestite dal **cargoservice**.
 
 Il sistema richiesto dal committente ha l’obiettivo di automatizzare le operazioni di caricamento e deposito dei container all’interno della stiva di una nave, mediante l’impiego di un robot a guida differenziale (DDR) denominato **cargorobot**, coordinato dal servizio software **cargoservice**.
 
@@ -110,7 +110,7 @@ Se il container non viene collocato nell'area del `sonar` entro il tempo prefiss
 
 ##### Modello del dominio: hold, slot e container
 
-L'**hold** (stiva) costituisce l’ambiente fisico operativo in cui opera il DDR ed è organizzata in quattro aree di deposito permanente, denominate **slot1–slot4**, ciascuna destinata a ospitare un solo container, e in un’area di deposito temporaneo, **slot5**, dedicata alle operazioni di marcatura. Il `cargoservice` ne gestisce una rappresentazione interna. Poiché si tratta di entità del dominio interne al servizio (e non di servizi), le formalizziamo con interfacce Kotlin, limitandoci agli elementi che emergono dai requisiti. Dopo un confronto con il committente, è stato concordato che il sistema di marcatura non è di nostra competenza in quanto il nostro obiettivo è quello di automatizzare le operazioni di carico dei container nella stiva. Quindi non è necessario definire il container, ma basta utilizzare una semplice flag per ogni **slot**.
+L'**hold** (stiva) costituisce l’ambiente fisico operativo in cui opera il DDR ed è organizzata in quattro aree di deposito permanente, denominate **slot1–slot4**, ciascuna destinata a ospitare un solo container, e in un’area di deposito temporaneo, **slot5**, dedicata alle operazioni di marcatura. Il `cargoservice` ne gestisce una rappresentazione interna. Poiché si tratta di entità del dominio interne al servizio (e non di servizi), le formalizziamo con interfacce Kotlin, limitandoci agli elementi che emergono dai requisiti. Dopo un confronto con il committente, è stato concordato che il sistema di marcatura non è di nostra competenza in quanto il nostro obiettivo è quello di automatizzare le operazioni di carico dei container nella stiva. Quindi non è necessario definire il **container**, ma basta utilizzare una semplice flag per ogni **slot**.
 
 ```kotlin
 interface ISlot {
@@ -160,23 +160,18 @@ Dai requisiti, si ricava che il DDR dovrà:
 - muoversi dallo **Slot 5** a un altro **Slot (1-4)**;
 - tornare alla `Home`.
 
-#### Sonar
-
-Il **sonar** è il sensore associato all'`IOPort`. Misura la distanza D da un ostacolo. Secondo i requisiti:
-
-- se `D < DFREE / 2` per un tempo ragionevole (per esempio 3 secondi), è rilevata la presenza di un container;
-- se `D > DFREE` per almeno 3 secondi, il sistema è considerato _Out of service_ (possibile guasto del `sonar`).
-
 #### IOPort e display
 
-L'**IOPort** è il dispositivo con cui il cliente interagisce. Su indicazione del committente deve essere una **web-gui**, quindi un'interfaccia web lato cliente dotata di:
+Da requisiti, il termine "IOPort" si riferisce alla zona dell'**hold** dove il **cargorobot** ritira il container ma anche a un dispositivo dotato di `pushbutton` e `display`. Dopo un confronto con il committente, è stato chiarito che l'`IOPort` è la zona della **hold** di carico del container, mentre il dispositivo con `pushbutton` e `display`, che l'utente utilizzerà per interagire con il sistema, dovrà essere un'interfaccia web chiamata **web-gui**.
+
+In particolare, la **web-gui** sarà composta da:
 
 - un pulsante (`pushbutton`) per inoltrare le richieste di carico;
 - un `display` per visualizzare la risposta alla richiesta, lo stato corrente della hold e lo stato del servizio.
 
-Sul `display` il **cargoservice** deve mostrare inoltre il messaggio _Service working_ quando tutto procede correttamente, oppure _Out of service_ quando il `sonar` misura per almeno 3 secondi una distanza superiore a _DFREE_. Siccome il termine "IOPort" è condiviso con la zona dell'**hold** dove il **cargorobot** ritira il container, per evitare ambiguità, ci riferiremo al componente che abbiamo appena descritto con il nome di **web-gui**.
+Sul `display` il **cargoservice** deve mostrare inoltre il messaggio _Service working_ quando tutto procede correttamente, oppure _Out of service_ quando il `sonar` misura per almeno 3 secondi una distanza superiore a _DFREE_.
 
-Si riporta di seguito una bozza iniziale della **web-gui**:
+In quanto la **web-gui** deve essere un'interfaccia web, la formalizziamo con una pagina HTML:
 
 ```html
 <!DOCTYPE html>
@@ -190,6 +185,13 @@ Si riporta di seguito una bozza iniziale della **web-gui**:
 </body>
 </html>
 ```
+
+#### Sonar
+
+Il **sonar** è il sensore che verifica la presenza di un container nell'`IOPort`. Misura la distanza D da un container. Secondo i requisiti:
+
+- se `D < DFREE / 2` per un tempo ragionevole (per esempio 3 secondi), è rilevata la presenza di un container;
+- se `D > DFREE` per almeno 3 secondi, il sistema è considerato _Out of service_ (possibile guasto del `sonar`).
 
 #### Led
 
@@ -208,12 +210,11 @@ Reply retrylater : retrylater(CAUSE) for load_container
 
 Il frammento descrive solo i messaggi: non è un modello Qak completo già validato o eseguibile. Inoltre, le interazioni rimanenti tramite messaggi verranno discusse e modellate durante le fasi di analisi nei successivi sprint ma possiamo già esplicitarne di altre come Cliente/**web-gui** per la richiesta, **cargoservice**/**cargorobot** per muovere il DDR, **sonar** per rilevamento, `display` per la visualizzazione e **led** per il lampeggio.
 
-Dall’analisi dei requisiti emerge un sistema caratterizzato dalla cooperazione di diverse entità software e dispositivi fisici. Il numero di nodi computazionali ricavato dai requisiti è almeno 5:
+Dall’analisi dei requisiti emerge un sistema caratterizzato dalla cooperazione di diverse entità software e dispositivi fisici. Il numero di nodi computazionali ricavato dai requisiti è almeno 4:
 
 - un dispositivo per il sonar
 - un dispositivo dotato di un LED
-- un computer per eseguire **cargoservice**
-- un dispositivo per interagire con la **web-gui**
+- un computer per eseguire **cargoservice** gestire la **web-gui**
 - un Differential Drive Robot
 
 In caso durante la fase di progettazione dovesse sorgere la necessità di usare altri nodi, essi dovranno essere definiti nelle successive fasi di analisi e progettazione. Possiamo dedurre che il **cargoservice** è un servizio, mentre le altre entità includono dispositivi fisici, un'interfaccia web e un sottosistema robotico.
@@ -237,32 +238,6 @@ In questa fase iniziale sono stati individuati i seguenti casi di test funzional
 | Servizio Out of service                             | `retrylater`        |
 | Hold piena, IOPort libera e servizio operativo      | Richiesta rifiutata |
 
-```text
-QActor io_port_mock context ctx_cargoservice {
-
-    [# var NumTest = 0 #]
-
-    State start initial{
-    println("IO_PORT_MOCK | Testing cargoservice") color green
-    } Goto test
-
-    State test {
-        request cargoservice -m request_to_load:request_to_load(0)
-    }Transition t0
-        whenReply engaged -> success
-        whenReply rejected -> finished
-
-    State success{
-        onMsg(engaged:engaged(Slot)){
-            println("IO_PORT_MOCK | Request number ${NumTest++} successful with id: ${payloadArg(0)}") color green
-        }
-    } Goto test
-
-    State finished{
-        println("IO_PORT_MOCK | Request rejected: Hold full after ${NumTest} successful") color green
-    }
-}
-```
 
 Segue il test plan dell'Hold, per verificare il corretto funzionamento delle interfacce finora implementate
 
@@ -302,7 +277,34 @@ I casi individuati costituiscono un primo TestPlan funzionale, che verrà progre
 
 ## Testing
 
-Durante lo Sprint0 non sono stati implementati né eseguiti test automatici, poiché non è ancora disponibile un prototipo del sistema su cui verificarne il comportamento.
+Abbiamo eseguito il test sul Qactor riportato di seguito per ottenere i comportamenti specificati dalla tabella della sezione di test plan:
+
+```text
+QActor io_port_mock context ctx_cargoservice {
+
+    [# var NumTest = 0 #]
+
+    State start initial{
+    println("IO_PORT_MOCK | Testing cargoservice") color green
+    } Goto test
+
+    State test {
+        request cargoservice -m request_to_load:request_to_load(0)
+    }Transition t0
+        whenReply engaged -> success
+        whenReply rejected -> finished
+
+    State success{
+        onMsg(engaged:engaged(Slot)){
+            println("IO_PORT_MOCK | Request number ${NumTest++} successful with id: ${payloadArg(0)}") color green
+        }
+    } Goto test
+
+    State finished{
+        println("IO_PORT_MOCK | Request rejected: Hold full after ${NumTest} successful") color green
+    }
+}
+```
 
 L'implementazione e l'esecuzione dei test funzionali definiti nel Piano di Test sono pertanto rimandate agli sprint successivi, durante i quali verranno sviluppati progressivamente gli attori Qak e le interazioni necessarie, eventualmente ricorrendo a componenti mock per le funzionalità non ancora realizzate.
 

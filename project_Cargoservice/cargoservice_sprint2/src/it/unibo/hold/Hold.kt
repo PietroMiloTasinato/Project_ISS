@@ -39,9 +39,9 @@ class Hold ( name: String, scope: CoroutineScope, isconfined: Boolean=false, isd
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t011",targetState="get_slot",cond=whenRequest("ask_for_slot"))
-					transition(edgeName="t012",targetState="get_point",cond=whenRequest("ask_for_point"))
-					transition(edgeName="t013",targetState="update_map",cond=whenDispatch("change_slot_status"))
+					 transition(edgeName="t013",targetState="get_slot",cond=whenRequest("ask_for_slot"))
+					transition(edgeName="t014",targetState="get_point",cond=whenRequest("ask_for_point"))
+					transition(edgeName="t015",targetState="update_map",cond=whenDispatch("change_slot_status"))
 				}	 
 				state("get_slot") { //this:State
 					action { //it:State

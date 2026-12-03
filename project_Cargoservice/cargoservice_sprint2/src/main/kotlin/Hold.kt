@@ -22,6 +22,7 @@ class Hold(
         "ioport" to ioPort.point
     )
 
+    override fun toString() = "{\"io_port\":\"${ioPort.status}\"}"
     override fun getFreeSlot() = slotMap.values.firstOrNull { it.status == ISlot.Status.FREE }
     override fun getPoint(id: String) = pointMap[id]
     override fun changeStatus(id: String, status: String){

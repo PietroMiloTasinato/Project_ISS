@@ -85,7 +85,7 @@ La mappa ha tre conseguenze sul nostro modello:
 
 ### Hold come attore qak
 
-Nello Sprint0 `hold`, `slot` e `container` sono stati formalizzati come **entità di dominio** del **cargoservice** (interfacce Kotlin `IHold`, `ISlot`, `IContainer`). Nello Sprint1 la logica di dominio resta in un oggetto Kotlin (`Hold`, caricato da `HoldMap.json`), ma lo **incapsuliamo in un attore Qak `hold`** che ne è l'unico proprietario e che lo espone solo tramite messaggi. Le ragioni della scelta sono le seguenti:
+Nello Sprint0 `hold` e `slot` sono stati formalizzati come **entità di dominio** del **cargoservice** (interfacce Kotlin `IHold`, `ISlot`). Nello Sprint1 la logica di dominio resta in un oggetto Kotlin (`Hold`, caricato da `HoldMap.json`), ma lo **incapsuliamo in un attore Qak `hold`** che ne è l'unico proprietario e che lo espone solo tramite messaggi. Le ragioni della scelta sono le seguenti:
 
 1. **Costo computazionale:** un QActor non corrisponde a un thread del sistema operativo: è eseguito come coroutine Kotlin, simile a una goroutine di Go, cioè un'unità di esecuzione leggera schedulata su un piccolo insieme di thread condivisi dal Context. Con thread Java dedicati ogni componente avrebbe un proprio stack e un proprio costo di creazione e di context switch; con le coroutine più attori convivono nello stesso Context a costo molto inferiore, e l'attore `hold` può quindi essere un componente autonomo senza penalizzare il sistema.
 2. **Accesso serializzato allo stato condiviso:** la hold è consultata e modificata da più interlocutori. Un attore elabora un messaggio alla volta: `ask_for_slot`, `ask_for_point` e `change_slot_status` sono quindi serializzati senza lock né `synchronized`, e lo stato (stato di ciascuno slot) non è mai condiviso fra thread. Questo è coerente con il vincolo di assenza di memoria condivisa fissato nello Sprint0.
@@ -126,9 +126,7 @@ Le soluzioni possibili sono due: (a) il **cargoservice** tratta `request_to_load
 
 ### Il modello dell'analisi
 
-Il risultato dell'analisi è formalizzato in un modello Qak. Il diagramma mostra i componenti e le interazioni individuate:
-
-![modello architettura analisi del problema](../img/sprint1_arch_prob.png)
+Il risultato dell'analisi è formalizzato in un modello Qak. Il diagramma mostra i componenti e le interazioni individuate, e si trova al seguente [link](https://github.com/PietroMiloTasinato/Project_ISS/blob/main/img/sprint1_arch_prob.png)
 
 #### Vocabolario dei messaggi
 
@@ -204,7 +202,7 @@ Per ciascun attore QAK si indicano natura, responsabilità e interfaccia di mess
 | `io_port`      | Mock (Sprint2: web-gui)    | Trasforma `press_button` in `request_to_load` e riceve l'esito                                                                | `press_button`; reply `engaged`, `rejected`, `retrylater`                                                                    | `request_to_load`                                                                                                                                                                                               |
 | `sonar_mock`   | Mock (Sprint2: sonar)      | Simula il rilevamento del container                                                                                           | `detect_container`                                                                                                           | reply `container_detected`, `sonar_timeout`                                                                                                                                                                     |
 | `led_mock`     | Mock (Sprint2: led Pico W) | Segnala lo stato acceso/spento                                                                                                | `start_blinking`, `stop_blinking`                                                                                            | —                                                                                                                                                                                                               |
-
+<!--
 ```text
 QActor cargoservice context ctx_cargoservice {
     State setup initial      { forward robotsmart -m setrobotstate : setpos(0,0,down) } Goto disengaged
@@ -275,6 +273,9 @@ QActor led_mock context ctx_cargoservice {
                                           whenMsg start_blinking -> on
 }
 ```
+-->
+
+Il codice del Qaktor **cargoservice** è disponibile al seguente [link](https://github.com/PietroMiloTasinato/Project_ISS/blob/main/project_Cargoservice/cargoservice_sprint1/src/sprint1.qak#L40L256).
 
 ## Piano di Test
 
@@ -399,9 +400,7 @@ Le motivazioni della loro esistenza sono nell'analisi del problema; qui ne ripor
 
 ### Modello del Progetto
 
-Prima di passare alla fase di Testing, riportiamo uno schema architetturale del sistema ottenuto nello Sprint 1.
-
-![modello architettura Project](../img/sprint1_arch_proj.png)
+Prima di passare alla fase di Testing, riportiamo uno schema architetturale del sistema ottenuto nello Sprint 1, visualizzabile al seguente [link](https://github.com/PietroMiloTasinato/Project_ISS/blob/main/img/sprint1_arch_proj.png).
 
 Notiamo che il modello architetturale ottenuto dalla fase di analisi è molto simile a quello ottenuto in [Project](#project). Questo fatto indica la correttezza della fase di analisi, nella fase Project ci limitiamo ad implementare il modello realizzato durante la fase di analisi apportando il minor numero di modifiche. Nella fase di Testing verifichiamo che  l'implementazione soddisfi i requisiti R1–R7
 
@@ -411,62 +410,18 @@ Tutti i test sono nella classe [`Sprint1Test.java`](../project_Cargoservice/carg
 
 **Avvertenze:** alcuni test dipendono dallo stato condiviso della hold: `test_holdDaVuotoAPieno` la riempie, `test_richiestaRifiutataConHoldPieno` presuppone che sia piena, `test_cargoserviceContratto`, `test_caricamentoIntegratoConRobot` e `test_richiestaDuranteCaricamento_RetryLater` avviano un vero carico se la richiesta è accettata, `test_cicloCompleto_QuattroCarichiEQuintoRifiutato` parte da una hold vuota e la riempie. La classe non impone un ordine di esecuzione, quindi questi test vanno lanciati **singolarmente su un sistema riavviato**.
 
-`ask_for_slot` è in sola lettura. Poiché la prenotazione (`BOOKED`) è inviata dal `cargoservice` con `change_slot_status`, la funzione `slot()` può essere usata come sonda sulla hold senza consumare slot. Non distingue però uno slot `BOOKED` da uno `OCCUPIED` (nessuno dei due è più proposto): i test che devono attendere la fine di un ciclo di carico usano quindi un'attesa fissa, `CYCLE_WAIT_MS` (50 s), e il passaggio a `OCCUPIED` si controlla in console (`CARGOSERVICE | Container deployed`).
+`ask_for_slot` è in sola lettura. Poiché la prenotazione (`BOOKED`) è inviata dal `cargoservice` con `change_slot_status`, la funzione `slot()` può essere usata come sonda sulla hold senza consumare slot. Non distingue però uno slot `BOOKED` da uno `OCCUPIED` (nessuno dei due è più proposto): i test che devono attendere la fine di un ciclo di carico usano quindi un'attesa fissa, `CYCLE_WAIT_MS` (50 s), e il passaggio a `OCCUPIED` si controlla in console (`CARGOSERVICE | Container deployed`). 
 
-### Funzioni di supporto
+Per facilitare l'ispezione del codice, abbiamo linkato ad ogni titolo del paragrafo il codice che viene discusso in quel paragrafo.
 
-I test usano alcune funzioni ausiliarie che nascondono il formato dei messaggi:
+### [Funzioni di supporto]((https://github.com/PietroMiloTasinato/Project_ISS/blob/main/project_Cargoservice/cargoservice_sprint1/src/test/java/Sprint1Test.java#L40L96))
 
-```java
-private IApplMessage request(String actor, String id, String payload) throws Exception {
-    return request(actor, id, payload, REQUEST_TIMEOUT_MS);   // 12 s
-}
+I test usano alcune funzioni ausiliarie che nascondono il formato dei messaggi. `request` invia una Request e attende la Reply (per default fino a 12 s; l'overload con `timeoutMs` consente attese più lunghe), `dispatch` invia un messaggio senza risposta, `slot()` chiede uno slot alla hold (in sola lettura), `isReply` controlla l'identificatore della reply, `validSlot` e `validSlotOrFull` controllano che il payload sia uno slot valido (o la risposta "hold piena"), `setSlotStatus` simula il `cargoservice` inviando `change_slot_status` alla hold. Le funzioni `args` e `oneArg` (non riportate) estraggono dal payload `nome(a,b,…)` i singoli argomenti.
 
-private IApplMessage request(String actor, String id, String payload, int timeoutMs) throws Exception {
-    IApplMessage req = CommUtils.buildRequest(SENDER, id, payload, actor);
-    IApplMessage reply = conn.request(req, timeoutMs);
-    assertNotNull("Reply mancante: " + req, reply);
-    return reply;
-}
-
-private void dispatch(String actor, String id, String payload) throws Exception {
-    conn.forward(CommUtils.buildDispatch(SENDER, id, payload, actor));
-}
-
-private IApplMessage slot() throws Exception {
-    return request("hold", "ask_for_slot", "ask_for_slot(0)");
-}
-
-private static void isReply(IApplMessage reply, String id) {
-    assertEquals("Reply inattesa: " + reply, id, reply.msgId());
-}
-
-private static void validSlot(String value) {
-    assertTrue("Slot non valido: " + value,
-            Arrays.asList("slot1", "slot2", "slot3", "slot4").contains(value));
-}
-
-private static void validSlotOrFull(IApplMessage reply) {
-    if ("slot_assigned".equals(reply.msgId())) validSlot(oneArg(reply));
-    else { isReply(reply, "hold_full"); assertEquals("0", oneArg(reply)); }
-}
-
-private void setSlotStatus(String slotId, String status) throws Exception {
-    // dispatch verso hold, come fa il cargoservice; l'attesa evita corse con la request successiva
-    dispatch("hold", "change_slot_status", "change_slot_status(" + slotId + "," + status + ")");
-    TimeUnit.MILLISECONDS.sleep(300);
-}
-
-// durata massima attesa per un ciclo di carico completo (IOPort -> slot5 -> slot -> home)
-private static final int CYCLE_WAIT_MS = 50000;
-```
-
-`request` invia una Request e attende la Reply (per default fino a 12 s; l'overload con `timeoutMs` consente attese più lunghe), `dispatch` invia un messaggio senza risposta, `slot()` chiede uno slot alla hold (in sola lettura), `isReply` controlla l'identificatore della reply, `validSlot` e `validSlotOrFull` controllano che il payload sia uno slot valido (o la risposta "hold piena"), `setSlotStatus` simula il `cargoservice` inviando `change_slot_status` alla hold. Le funzioni `args` e `oneArg` (non riportate) estraggono dal payload `nome(a,b,…)` i singoli argomenti.
-
-### test_holdCoordinate
+### [test_holdCoordinate](https://github.com/PietroMiloTasinato/Project_ISS/blob/main/project_Cargoservice/cargoservice_sprint1/src/test/java/Sprint1Test.java#L107L120)
 
 Chiede alla hold i punti usati dal ciclo di carico e verifica che la reply `point_found(X,Y,D)` abbia tre argomenti e che le coordinate `X` e `Y` siano numeri finiti; verifica inoltre che un punto sconosciuto produca `point_not_found(0)`. Garantisce che il **cargoservice** possa sempre ottenere dalla hold le destinazioni da passare al robot.
-
+<!--
 ```java
 @Test(timeout = 30000)
 public void test_holdCoordinate() throws Exception {
@@ -484,22 +439,23 @@ public void test_holdCoordinate() throws Exception {
     assertEquals("0", oneArg(missing));
 }
 ```
+-->
 
-### test_holdRispostaValidaIndipendentementeDalloStato
+### [test_holdRispostaValidaIndipendentementeDalloStato](https://github.com/PietroMiloTasinato/Project_ISS/blob/main/project_Cargoservice/cargoservice_sprint1/src/test/java/Sprint1Test.java#L122L127)
 
 Chiede uno slot alla hold e verifica che la risposta sia valida qualunque sia lo stato della hold: `slot_assigned` con uno slot da `slot1` a `slot4`, oppure `hold_full(0)`. Il test non presuppone che la hold sia vuota, perché un altro test può averla riempita. La richiesta è in sola lettura, quindi non lascia effetti sulla hold.
-
+<!--
 ```java
 @Test(timeout = 20000)
 public void test_holdRispostaValidaIndipendentementeDalloStato() throws Exception {
     validSlotOrFull(slot());
 }
 ```
-
-### test_sonarMock
+-->
+### [test_sonarMock](https://github.com/PietroMiloTasinato/Project_ISS/blob/main/project_Cargoservice/cargoservice_sprint1/src/test/java/Sprint1Test.java#L130L134)
 
 Invia `detect_container(0)` al sonar mock e verifica la risposta `container_detected(0)`. Dimostra il contratto del sonar (richiesta di rilevazione e reply) che il sonar reale dello Sprint2 dovrà rispettare.
-
+<!--
 ```java
 @Test(timeout = 20000)
 public void test_sonarMock() throws Exception {
@@ -508,11 +464,11 @@ public void test_sonarMock() throws Exception {
     assertEquals("0", oneArg(reply));
 }
 ```
-
-### test_cargoserviceContratto
+-->
+### [test_cargoserviceContratto](https://github.com/PietroMiloTasinato/Project_ISS/blob/main/project_Cargoservice/cargoservice_sprint1/src/test/java/Sprint1Test.java#L137L146)
 
 Invia una `request_to_load(0)` al **cargoservice** e verifica che la reply sia una di quelle previste dai requisiti: `engaged` con uno slot valido, oppure `retrylater(0)` o `rejected(0)`. Verifica il contratto verso l'IOPort, non l'esito del carico. Se la richiesta è accettata avvia davvero il movimento del robot, per cui va eseguito su un sistema a riposo.
-
+<!--
 ```java
 @Test(timeout = 30000)
 public void test_cargoserviceContratto() throws Exception {
@@ -523,12 +479,12 @@ public void test_cargoserviceContratto() throws Exception {
     if ("engaged".equals(id)) validSlot(oneArg(reply));
     else assertEquals("0", oneArg(reply));
 }
-```
+```-->
 
-### test_holdDaVuotoAPieno
+### [test_holdDaVuotoAPieno](https://github.com/PietroMiloTasinato/Project_ISS/blob/main/project_Cargoservice/cargoservice_sprint1/src/test/java/Sprint1Test.java#L149L184)
 
 Riempie la hold dall'esterno riproducendo il ciclo di vita di uno slot, come fa il `cargoservice`. Per quattro volte: chiede uno slot (valido e mai assegnato prima, perché la hold parte vuota); lo richiede una seconda volta e verifica che sia lo stesso, cioè che `ask_for_slot` sia in sola lettura; lo prenota con `change_slot_status(slot, BOOKED)` e verifica che non venga più proposto; infine lo porta a `OCCUPIED`, come al deposito del container. Alla fine verifica che la richiesta successiva dia `hold_full(0)`, cioè che la hold sia piena quando tutti gli slot sono `OCCUPIED`. È un test **distruttivo**: va eseguito su un sistema appena avviato, con hold vuota.
-
+<!--
 ```java
 @Test(timeout = 60000)
 public void test_holdDaVuotoAPieno() throws Exception {
@@ -562,15 +518,15 @@ public void test_holdDaVuotoAPieno() throws Exception {
     assertEquals("0", oneArg(full));
 }
 ```
-
+-->
 Con `ask_for_slot` il test non può distinguere `BOOKED` da `OCCUPIED`: verifica che la sequenza completa porti a `hold_full` e che ogni slot sia assegnato una sola volta.
 
-### test_caricamentoIntegratoConRobot
+### [test_caricamentoIntegratoConRobot](https://github.com/PietroMiloTasinato/Project_ISS/blob/main/project_Cargoservice/cargoservice_sprint1/src/test/java/Sprint1Test.java#L187L233)
 
 Test end-to-end del ciclo di carico. Verifica che la hold abbia uno slot libero (sarà quello riservato dal `cargoservice`), simula la pressione del pulsante con `press_button(0)` a `io_port` e attende `CYCLE_WAIT_MS` (50 s), il tempo di un ciclo di carico. Poi richiede di nuovo uno slot: lo slot iniziale non deve più essere proposto, perché prenotato o occupato dal `cargoservice`, oppure la hold deve essere piena. Coinvolge `io_port`, `cargoservice`, `hold`, `sonar_mock`, `led_mock` e il robot virtuale.
 
 Poiché `ask_for_slot` non distingue `BOOKED` da `OCCUPIED`, il test prova che lo slot è stato riservato e che il ciclo ha avuto il tempo di concludersi, non il deposito: questo si controlla in console (`CARGOSERVICE | Container deployed`).
-
+<!--
 ```java
 @Test(timeout = 150000)
 public void test_caricamentoIntegratoConRobot() throws Exception {
@@ -596,11 +552,11 @@ public void test_caricamentoIntegratoConRobot() throws Exception {
             + "Controllare le console di cargoservice e robotsmart.", containerLoaded);
 }
 ```
-
-### test_richiestaRifiutataConHoldPieno
+-->
+### [test_richiestaRifiutataConHoldPieno](https://github.com/PietroMiloTasinato/Project_ISS/blob/main/project_Cargoservice/cargoservice_sprint1/src/test/java/Sprint1Test.java#L236L269)
 
 Con la hold già piena (precondizione verificata dal test stesso) simula una nuova pressione del pulsante e dopo 2 s verifica che la hold sia ancora piena. La richiesta attraversa il vero `io_port`; l'arrivo di `rejected` all'IOPort è visibile nella console (`IOPORT_MOCK | Request rejected`).
-
+<!--
 ```java
 @Test(timeout = 20000)
 public void test_richiestaRifiutataConHoldPieno() throws Exception {
@@ -619,11 +575,13 @@ public void test_richiestaRifiutataConHoldPieno() throws Exception {
     assertEquals("0", oneArg(after));
 }
 ```
+-->
 
-### test_richiestaDuranteCaricamento_RetryLater
+### [test_richiestaDuranteCaricamento_RetryLater](https://github.com/PietroMiloTasinato/Project_ISS/blob/main/project_Cargoservice/cargoservice_sprint1/src/test/java/Sprint1Test.java#L272L347)
 
 Verifica la gestione delle richieste concorrenti (Q1). La prima `request_to_load` deve ricevere `engaged` con lo stesso slot che la hold indicava come libero; dopo 0,5 s, mentre l'IOPort è ancora occupata dal container (il robot non l'ha ancora prelevato), la seconda deve ricevere subito `retrylater(0)`, senza attendere la fine del carico. Richiede il robot virtuale.
 
+<!--
 ```java
 @Test(timeout = 60000)
 public void test_richiestaDuranteCaricamento_RetryLater() throws Exception {
@@ -650,13 +608,13 @@ public void test_richiestaDuranteCaricamento_RetryLater() throws Exception {
     assertEquals("0", oneArg(secondReply));
 }
 ```
-
-### test_cicloCompleto_QuattroCarichiEQuintoRifiutato
+-->
+### [test_cicloCompleto_QuattroCarichiEQuintoRifiutato](https://github.com/PietroMiloTasinato/Project_ISS/blob/main/project_Cargoservice/cargoservice_sprint1/src/test/java/Sprint1Test.java#L366L400)
 
 Test end-to-end del funzionamento complessivo: cinque pressioni del pulsante (`press_button`) su una hold inizialmente vuota. Dopo ognuna delle prime quattro il test attende `CYCLE_WAIT_MS` (50 s), il tempo di un ciclo di carico, senza sondare la hold: una pressione mentre l'IOPort è occupata riceverebbe `retrylater` e `io_port` la scarterebbe, quindi la pressione successiva parte solo a ciclo concluso. Dopo il quarto carico verifica che la hold sia piena (`hold_full(0)`: se non lo è, di solito l'attesa è troppo corta), preme il pulsante una quinta volta, attende altri `CYCLE_WAIT_MS` (il tempo che la richiesta sia valutata) e verifica che la hold sia ancora piena.
 
 `press_button` è un dispatch, quindi il test non riceve la reply: gli effetti sono verificati sulla hold, mentre il rifiuto della quinta richiesta è visibile nella console QAK (`IOPORT_MOCK | Request rejected`, `IOPORT_MOCK | Hold is full`). Richiede il robot virtuale ed è **distruttivo**: va eseguito su un sistema appena avviato. Il tempo massimo del test è circa 5 × `CYCLE_WAIT_MS`, entro il timeout di 420 s.
-
+<!--
 ```java
 @Test(timeout = 420000)
 public void test_cicloCompleto_QuattroCarichiEQuintoRifiutato() throws Exception {
@@ -678,7 +636,7 @@ public void test_cicloCompleto_QuattroCarichiEQuintoRifiutato() throws Exception
     assertEquals("0", oneArg(after));
 }
 ```
-
+-->
 ### Esiti dei test
 
 | Test                                                 | Requisiti      | Esito        |
