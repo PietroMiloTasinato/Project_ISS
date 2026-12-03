@@ -34,14 +34,16 @@ with Diagram('sprint2Arch', show=False, outformat='png', graph_attr=graphattr) a
      with Cluster('ctx_smartrobot', graph_attr=nodeattr):
           robotsmart=Custom('robotsmart(ext)','./qakicons/externalQActor.png')
           robotmnemo=Custom('robotmnemo(ext)','./qakicons/externalQActor.png')
-     cargoservice >> Edge( label='out_of_service', **eventedgeattr, decorate='true', fontcolor='red') >> sys
+     cargoservice >> Edge( label='service_status', **eventedgeattr, decorate='true', fontcolor='red') >> sys
      cargoservice >> Edge( label='ioport_occupied', **eventedgeattr, decorate='true', fontcolor='red') >> sys
+     sys >> Edge( label='service_status', **evattr, decorate='true', fontcolor='darkgreen') >> io_port
      cargoservice >> Edge(color='magenta', style='solid', decorate='true', label='<moverobot<font color="darkgreen"> moverobotdone moverobotfailed</font> &nbsp; >',  fontcolor='magenta') >> robotsmart
      io_port >> Edge(color='magenta', style='solid', decorate='true', label='<request_to_load<font color="darkgreen"> retrylater rejected engaged</font> &nbsp; >',  fontcolor='magenta') >> cargoservice
      cargoservice >> Edge(color='magenta', style='solid', decorate='true', label='<detect_container<font color="darkgreen"> container_detected sonar_timeout sonar_failure</font> &nbsp; recalibrate_sonar<font color="darkgreen"> sonar_recalibrated</font> &nbsp; >',  fontcolor='magenta') >> sonar_handler
      cargoservice >> Edge(color='magenta', style='solid', decorate='true', label='<setdirection<font color="darkgreen"> setdirectiondone</font> &nbsp; >',  fontcolor='magenta') >> robotmnemo
      cargoservice >> Edge(color='magenta', style='solid', decorate='true', label='<ask_for_slot<font color="darkgreen"> slot_assigned hold_full</font> &nbsp; ask_for_point<font color="darkgreen"> point_found point_not_found</font> &nbsp; >',  fontcolor='magenta') >> hold
      cargoservice >> Edge(color='blue', style='solid',  decorate='true', label='<stop_blinking &nbsp; start_blinking &nbsp; >',  fontcolor='blue') >> led_handler
+     hold >> Edge(color='blue', style='solid',  decorate='true', label='<hold_status &nbsp; >',  fontcolor='blue') >> io_port
      cargoservice >> Edge(color='blue', style='solid',  decorate='true', label='<setrobotstate &nbsp; >',  fontcolor='blue') >> robotsmart
      cargoservice >> Edge(color='blue', style='solid',  decorate='true', label='<change_slot_status &nbsp; >',  fontcolor='blue') >> hold
 diag

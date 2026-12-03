@@ -17,6 +17,9 @@ dispatch( stop_blinking, stop_blinking(ARG) ).
 request( detect_container, detect_container(ARG) ).
 reply( container_detected, container_detected(ARG) ).  %%for detect_container
 reply( sonar_timeout, sonar_timeout(ARG) ).  %%for detect_container
+reply( sonar_failure, sonar_failure(ARG) ).  %%for detect_container
+request( recalibrate_sonar, recalibrate_sonar(ARG) ).
+reply( sonar_recalibrated, sonar_recalibrated(ARG) ).  %%for recalibrate_sonar
 dispatch( setrobotstate, setpos(X,Y,D) ).
 request( moverobot, moverobot(TARGETX,TARGETY,STEPTIME) ).
 reply( moverobotdone, moverobotdone(ARG) ).  %%for moverobot
@@ -24,10 +27,13 @@ reply( moverobotfailed, moverobotfailed(PLANDONE,PLANTODO) ).  %%for moverobot
 request( setdirection, dir(D) ).
 reply( setdirectiondone, pos(PX,PY) ).  %%for setdirection
 event( ioport_occupied, io_port_occupied(ARG) ).
+event( service_status, service_status(ARG) ).
 dispatch( press_button, press_button(ARG) ).
 dispatch( link_webgui, link_webgui(ARG) ).
+dispatch( hold_status, hold_status(STATUS) ).
 %====================================================================================
 context(ctx_cargoservice, "localhost",  "TCP", "8000").
+context(ctx_picow, "localhost",  "TCP", "8012").
 context(ctx_smartrobot, "127.0.0.1",  "TCP", "8020").
  qactor( robotsmart, ctx_smartrobot, "external").
   qactor( robotmnemo, ctx_smartrobot, "external").
@@ -37,7 +43,7 @@ context(ctx_smartrobot, "127.0.0.1",  "TCP", "8020").
  static(hold).
   qactor( io_port, ctx_cargoservice, "it.unibo.io_port.Io_port").
  static(io_port).
-  qactor( sonar_mock, ctx_cargoservice, "it.unibo.sonar_mock.Sonar_mock").
- static(sonar_mock).
-  qactor( led_mock, ctx_cargoservice, "it.unibo.led_mock.Led_mock").
- static(led_mock).
+  qactor( sonar_handler, ctx_cargoservice, "it.unibo.sonar_handler.Sonar_handler").
+ static(sonar_handler).
+  qactor( led_handler, ctx_cargoservice, "it.unibo.led_handler.Led_handler").
+ static(led_handler).

@@ -33,9 +33,10 @@ Request setdirection:dir(D)
 Reply setdirectiondone : pos(PX,PY) for setdirection
 
 Event ioport_occupied:io_port_occupied(ARG)
-Event out_of_service:out_of_service(ARG)
+Event service_status:service_status(ARG)
 Dispatch press_button:press_button(ARG) //simulazione della pressione del pulsante IOPort
 Dispatch link_webgui:link_webgui(ARG)
+Dispatch hold_status:hold_status(STATUS)
 
 Context ctx_cargoservice ip [host="localhost" port=8000]
 Context ctx_picow ip [host="localhost" port=8012]
@@ -50,6 +51,8 @@ QActor cargoservice context ctx_cargoservice{
 		var Io_port_occupied = false
 		var System_out_of_service = false
 		var Is_engaged = false
+		val ServiceStatus: String
+			get() = if(!System_out_of_service) "Service working" else "Out of service"
 		var Slot_id: String = ""
 		val Robot_path = mutableListOf<String>()
 		var Target = ""
@@ -73,10 +76,6 @@ QActor cargoservice context ctx_cargoservice{
             Robot_path.clear()
             
 		#]
-		
-		if [# System_out_of_service #]{
-			emit out_of_service:out_of_service(0)
-		}
 		
         forward led_handler -m stop_blinking:stop_blinking(0)
 	    
@@ -169,12 +168,16 @@ QActor cargoservice context ctx_cargoservice{
 	
 	State handle_sonar_failure {
 		[# System_out_of_service = true #]
+		emit service_status:service_status($ServiceStatus)
 		request sonar_handler -m recalibrate_sonar:recalibrate_sonar(0)
 		
 	} Goto disengaged
 	
 	State sonar_reset{
-		[# System_out_of_service = false #]
+		[# 
+			System_out_of_service = false 
+		#]
+		emit service_status:service_status($ServiceStatus)
 		
 	} Goto disengaged
 	
@@ -334,9 +337,10 @@ QActor hold context ctx_cargoservice{
 	
 	            [#
 	                Hold.changeStatus(ReceivedSlot, ReceivedStatus)
+	                val HoldStatus = Hold.toString()
 	            #]
 
-				
+				forward io_port -m hold_status:hold_status($HoldStatus)
 	            println("HOLD | ${ReceivedSlot} changed status to ${ReceivedStatus}") color green
 	
 	        } else {
@@ -355,34 +359,42 @@ QActor io_port context ctx_cargoservice {
 	[#
         var RequestsSent = 0
         var PendingRequests = 0
-        var Conn: unibo.basicomm23.interfaces.Interaction? = null
+        var IoportConn: unibo.basicomm23.interfaces.Interaction? = null
+        var DisplayConn: unibo.basicomm23.interfaces.Interaction? = null
         var AcceptedRequests = 0
         var RejectedRequests = 0
         var RetryRequests = 0
+        var Session: String = ""
     #]
 	
 	State idle initial {
-		
+		[# Session = "" #]
 		println("IOPORT_MOCK | Ready") color green
 
 	} Transition t0
 		whenMsg press_button -> handle_press
 		whenMsg link_webgui -> link_webgui
+		whenMsg hold_status -> update_display
+		whenEvent service_status -> update_service
     
     
     State link_webgui{
-    	[# Conn = unibo.basicomm23.utils.ConnectionFactory.createClientSupport23(unibo.basicomm23.msg.ProtocolType.ws, "localhost:8010", "ioport") #]
+    	[# 
+    		IoportConn = unibo.basicomm23.utils.ConnectionFactory.createClientSupport23(unibo.basicomm23.msg.ProtocolType.ws, "localhost:8010", "ioport")
+    		DisplayConn =  unibo.basicomm23.utils.ConnectionFactory.createClientSupport23(unibo.basicomm23.msg.ProtocolType.ws, "localhost:8010", "display")
+    	#]
     	println("IOPORT_MOCK | Connection: $Conn") color yellow 
     }Goto idle
     
     // simulazione pressione pulsante
     State handle_press {
 
-        onMsg(press_button:press_button(ARG)) {
+        onMsg(press_button:press_button(SESSION)) {
 
             [#
                 RequestsSent++
                 PendingRequests++
+                Session = payloadArg(0)
             #]
 
             println("IOPORT_MOCK | Button pressed") color yellow
@@ -402,12 +414,12 @@ QActor io_port context ctx_cargoservice {
 
         onMsg(engaged:engaged(SLOT)) {
 
-            [#
+            [#	
                 val AssignedSlot = payloadArg(0)
                 AcceptedRequests++
                 PendingRequests = (PendingRequests - 1).coerceAtLeast(0)
-                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "accepted", "$AssignedSlot", "webgui")
-                Conn?.forward(msg)
+                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "accepted", "accepted($Session, $AssignedSlot)", "webgui")
+                IoportConn?.forward(msg)
             #]
 
             println("IOPORT_MOCK | Request accepted") color green
@@ -423,10 +435,9 @@ QActor io_port context ctx_cargoservice {
     	onMsg(rejected:rejected(ARG)) {
 
             [#
-                RejectedRequests++
                 PendingRequests = (PendingRequests - 1).coerceAtLeast(0)
-                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "rejected", "rejected", "webgui")
-                Conn?.forward(msg)
+                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "rejected", "rejected($Session)", "webgui")
+                IoportConn?.forward(msg)
             #]
 
             println("IOPORT_MOCK | Request rejected") color red
@@ -441,16 +452,35 @@ QActor io_port context ctx_cargoservice {
     	onMsg(retrylater:retrylater(ARG)) {
 
             [#
-                RetryRequests++
                 PendingRequests = (PendingRequests - 1).coerceAtLeast(0)
                 val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "retrylater", "retrylater", "webgui")
-                Conn?.forward(msg)
+                IoportConn?.forward(msg)
             #]
 
             println("IOPORT_MOCK | Retry later")color yellow
         }
 
     } Goto idle
+    
+        State update_display{
+    	onMsg(hold_status:hold_status(STATUS)){
+    		[# 
+    			val status = payloadArg(0)
+    			val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "update_hold", "$status", "webgui")
+    			DisplayConn?.forward(msg)
+    		#]
+    	}
+    }Goto idle
+    
+    State update_service{
+    	onMsg(service_status:service_status(STATUS)){
+    		[# 
+    			val status = payloadArg(0)
+    			val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "update_service", "$status", "webgui")
+    			DisplayConn?.forward(msg)
+    		#]
+    	}
+    }Goto idle
 }
 
 QActor sonar_handler context ctx_cargoservice{	
