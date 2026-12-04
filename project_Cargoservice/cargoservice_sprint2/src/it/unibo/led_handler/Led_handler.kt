@@ -42,8 +42,8 @@ class Led_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=fal
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t023",targetState="on",cond=whenDispatch("start_blinking"))
-					transition(edgeName="t024",targetState="off",cond=whenDispatch("stop_blinking"))
+					 transition(edgeName="t025",targetState="on",cond=whenDispatch("start_blinking"))
+					transition(edgeName="t026",targetState="off",cond=whenDispatch("stop_blinking"))
 				}	 
 				state("on") { //this:State
 					action { //it:State
@@ -56,8 +56,8 @@ class Led_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=fal
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t125",targetState="off",cond=whenDispatch("stop_blinking"))
-					transition(edgeName="t126",targetState="on",cond=whenDispatch("start_blinking"))
+					 transition(edgeName="t127",targetState="off",cond=whenDispatch("stop_blinking"))
+					transition(edgeName="t128",targetState="on",cond=whenDispatch("start_blinking"))
 				}	 
 			}
 		}

@@ -5,6 +5,7 @@ import io.javalin.Javalin;
 import io.javalin.http.staticfiles.Location;
 import io.javalin.websocket.WsConnectContext;
 import io.javalin.websocket.WsMessageContext;
+import kotlin.text.Regex;
 import org.eclipse.jetty.websocket.api.Session;
 import org.json.JSONObject;
 import unibo.basicomm23.interfaces.IApplMessage;
@@ -23,13 +24,19 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Observable;
+import java.util.StringTokenizer;
+import java.util.concurrent.Semaphore;
 
 public class WebServer {
 
 	private static Javalin webServer = null;
 	private static final String requestToLoad = "request_to_load";
-	private static final Map<Session, WsConnectContext> webGuiCtxMap = new HashMap<>();
+	private static final Map<String, WsConnectContext> webGuiCtxMap = new HashMap<>();
 	private static volatile Interaction tcpIoPortConn = null;
+	private static volatile boolean pollingActivate = true;
+	private static Semaphore semaphore = new Semaphore(1);
+	private static String serviceStatus;
+	private static String holdStatus;
 
 	public static void setUpWebServer() throws Exception {
 		if (webServer == null) {
@@ -56,19 +63,23 @@ public class WebServer {
 		});
 		webServer.ws("/webgui", ws -> {
 			ws.onConnect( ctx -> {
-				webGuiCtxMap.put(ctx.session, ctx);
+				webGuiCtxMap.put(ctx.sessionId(), ctx);
 				CommUtils.outgreen("server: connection established");
 			});
 			ws.onMessage(ctx -> {
 				String message = ctx.message();
 				if(message.equals(requestToLoad) && tcpIoPortConn != null){
-					IApplMessage dispatch = CommUtils.buildDispatch("webgui", "press_button", "press_button(0)", "io_port");
+					IApplMessage dispatch = CommUtils.buildDispatch(
+							"webgui",
+							"press_button",
+							"press_button(" + ctx.sessionId() + ")",
+							"io_port");
 					tcpIoPortConn.forward(dispatch);
 				}
 				CommUtils.outcyan("Message from webgui: " + message);
 			});
 			ws.onClose(ctx -> {
-				webGuiCtxMap.remove(ctx.session);
+				webGuiCtxMap.remove(ctx.sessionId());
 				CommUtils.outcyan("server: connection closed");
 			});
 		});
@@ -81,8 +92,9 @@ public class WebServer {
 				try {
 					IApplMessage message = ApplMessage.buildFromStruct(rawMessage);
 					String jsonMessage = handleIoPortMessage(message);
-					for (WsConnectContext webGuiCtx : webGuiCtxMap.values()) {
-						webGuiCtx.send(jsonMessage);
+					String sessionId = extractSessionId(message);
+					if(webGuiCtxMap.containsKey(sessionId)) {
+						webGuiCtxMap.get(sessionId).send(jsonMessage);
 					}
 				} catch (Exception e) {
 					CommUtils.outcyan("Mesage structure incorrect: " + rawMessage);
@@ -92,6 +104,26 @@ public class WebServer {
 				CommUtils.outcyan("Io port connection closed.");
 				tcpIoPortConn = null;
 				startPollingIoPort();
+			});
+		});
+		webServer.ws("/display", ws -> {
+			ws.onConnect(ctx -> {
+				CommUtils.outcyan("Display linked: " + ctx);
+			});
+			ws.onMessage(ctx -> {
+				String rawMessage = ctx.message();
+				try {
+					IApplMessage message = ApplMessage.buildFromStruct(rawMessage);
+					String jsonMessage = handleIoPortMessage(message);
+					for (WsConnectContext webGuiCtx : webGuiCtxMap.values()) {
+						webGuiCtx.send(jsonMessage);
+					}
+				} catch (Exception e) {
+					CommUtils.outcyan("Mesage structure incorrect: " + rawMessage);
+				}
+			});
+			ws.onClose(ctx -> {
+				CommUtils.outcyan("Display connection closed.");
 			});
 		});
 		startPollingIoPort();
@@ -114,10 +146,13 @@ public class WebServer {
 
 	private static String handleIoPortMessage(IApplMessage message) throws IllegalArgumentException{
 		JSONObject obj = new JSONObject();
+
 		switch(message.msgId()){
 			case "accepted" -> {
 				obj.put("state", "Accepted");
-				obj.put("slot", message.msgContent());
+				int firstParenthesis = message.msgContent().indexOf("slot");
+				String slot = message.msgContent().substring(firstParenthesis, message.msgContent().length() - 1);
+				obj.put("slot", slot);
 			}
 			case "rejected" -> {
 				obj.put("state", "Rejected");
@@ -130,6 +165,14 @@ public class WebServer {
             default -> throw new IllegalArgumentException();
 		}
 		return obj.toString();
+	}
+
+	private static String extractSessionId(IApplMessage message) throws IndexOutOfBoundsException{
+		String content = message.msgContent();
+		int firstIndex = content.indexOf('(') + 1;
+		int lastIndex = content.indexOf(')');
+		if(lastIndex == -1) lastIndex = content.indexOf(',');
+		return content.substring(firstIndex, lastIndex);
 	}
 	
 	public static void main(String[] args) throws Exception {

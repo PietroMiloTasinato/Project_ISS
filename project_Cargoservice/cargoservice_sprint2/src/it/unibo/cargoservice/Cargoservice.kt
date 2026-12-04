@@ -33,6 +33,8 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 				var Io_port_occupied = false
 				var System_out_of_service = false
 				var Is_engaged = false
+				val ServiceStatus: String
+					get() = if(!System_out_of_service) "Service working" else "Out of service"
 				var Slot_id: String = ""
 				val Robot_path = mutableListOf<String>()
 				var Target = ""
@@ -59,9 +61,6 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 						            Target = ""
 						            Robot_path.clear()
 						            
-						if(  System_out_of_service  
-						 ){emit("out_of_service", "out_of_service(0)" ) 
-						}
 						forward("stop_blinking", "stop_blinking(0)" ,"led_handler" ) 
 						CommUtils.outgreen("CARGOSERVICE | Ready")
 						//genTimer( actor, state )
@@ -190,6 +189,7 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 				state("handle_sonar_failure") { //this:State
 					action { //it:State
 						 System_out_of_service = true  
+						emit("service_status", "service_status($ServiceStatus)" ) 
 						request("recalibrate_sonar", "recalibrate_sonar(0)" ,"sonar_handler" )  
 						//genTimer( actor, state )
 					}
@@ -200,7 +200,9 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 				}	 
 				state("sonar_reset") { //this:State
 					action { //it:State
-						 System_out_of_service = false  
+						 
+									System_out_of_service = false 
+						emit("service_status", "service_status($ServiceStatus)" ) 
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002

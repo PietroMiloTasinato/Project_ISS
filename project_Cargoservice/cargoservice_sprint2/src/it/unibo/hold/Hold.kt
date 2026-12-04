@@ -93,6 +93,8 @@ class Hold ( name: String, scope: CoroutineScope, isconfined: Boolean=false, isd
 								if(  ReceivedStatus != null  
 								 ){
 									                Hold.changeStatus(ReceivedSlot, ReceivedStatus)
+									                val HoldStatus = Hold.toString()
+								forward("hold_status", "hold_status($HoldStatus)" ,"io_port" ) 
 								CommUtils.outgreen("HOLD | ${ReceivedSlot} changed status to ${ReceivedStatus}")
 								}
 								else
