@@ -33,15 +33,30 @@ class Hold ( name: String, scope: CoroutineScope, isconfined: Boolean=false, isd
 		return { //this:ActionBasciFsm
 				state("idle") { //this:State
 					action { //it:State
-						CommUtils.outgreen("HOLD | Ready")
+						CommUtils.outred("HOLD | Ready")
+						CommUtils.outred("HOLD | Waiting for io port connection")
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t013",targetState="get_slot",cond=whenRequest("ask_for_slot"))
-					transition(edgeName="t014",targetState="get_point",cond=whenRequest("ask_for_point"))
-					transition(edgeName="t015",targetState="update_map",cond=whenDispatch("change_slot_status"))
+					 transition(edgeName="t015",targetState="get_slot",cond=whenRequest("ask_for_slot"))
+					transition(edgeName="t016",targetState="get_point",cond=whenRequest("ask_for_point"))
+					transition(edgeName="t017",targetState="update_map",cond=whenDispatch("change_slot_status"))
+					transition(edgeName="t018",targetState="send_status",cond=whenDispatch("link_webgui"))
+				}	 
+				state("send_status") { //this:State
+					action { //it:State
+						 val HoldStatus = Hold.toString()  
+						CommUtils.outred("HOLD | $HoldStatus")
+						emit("hold_status", "hold_status($HoldStatus)" ) 
+						CommUtils.outred("HOLD | Io port connection established")
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="idle", cond=doswitch() )
 				}	 
 				state("get_slot") { //this:State
 					action { //it:State
@@ -94,8 +109,8 @@ class Hold ( name: String, scope: CoroutineScope, isconfined: Boolean=false, isd
 								 ){
 									                Hold.changeStatus(ReceivedSlot, ReceivedStatus)
 									                val HoldStatus = Hold.toString()
-								forward("hold_status", "hold_status($HoldStatus)" ,"io_port" ) 
-								CommUtils.outgreen("HOLD | ${ReceivedSlot} changed status to ${ReceivedStatus}")
+								emit("hold_status", "hold_status($HoldStatus)" ) 
+								CommUtils.outred("HOLD | ${ReceivedSlot} changed status to ${ReceivedStatus}")
 								}
 								else
 								 {CommUtils.outred("HOLD | Invalid container code")

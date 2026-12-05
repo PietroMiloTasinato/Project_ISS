@@ -2,6 +2,8 @@ package main.kotlin
 
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
+import main.kotlin.Hold.Companion.DEFAULT_CONFIG_FILE
+import main.kotlin.Hold.Companion.createHoldFromConfig
 import main.kotlin.serializer.HoldDeserializer
 import org.json.JSONObject
 import main.kotlin.serializer.gson
@@ -9,30 +11,33 @@ import java.io.File
 import java.nio.file.Paths
 
 class Hold(
-    private val slotMap: Map<String, ISlot>,
+    map: Map<String, ISlot>,
     override val ioPort: ISlot,
     override val slot5: ISlot,
     home: IPoint,
 ): IHold(){
 
-    private val pointMap = slotMap.mapValues{ (key, value) ->
+    private val slotMap: Map<String, ISlot> = map + (ioPort.id to ioPort) + (slot5.id to slot5)
+
+    private val pointMap = slotMap.mapValues{ (_, value) ->
         value.point
     } + mapOf(
         "home" to home,
-        "slot5" to slot5.point,
-        "ioport" to ioPort.point
+        slot5.id to slot5.point,
+        ioPort.id to ioPort.point
     )
 
     override fun toString(): String {
         val obj = JSONObject()
-        obj.put("io_port", ioPort.status)
         slotMap.forEach { (key, slot) ->
             obj.put(key, slot.status)
         }
         obj.put("slot5", slot5.status)
-        return obj.toString()
+        return "'$obj'"
     }
-    override fun getFreeSlot() = slotMap.values.firstOrNull { it.status == ISlot.Status.FREE }
+    override fun getFreeSlot() = slotMap.values.filter {
+        it.id !in listOf(ioPort.id, slot5.id)
+    }.firstOrNull { it.status == ISlot.Status.FREE }
     override fun getPoint(id: String) = pointMap[id]
     override fun changeStatus(id: String, status: String){
         runCatching{ ISlot.Status.valueOf(status) }.getOrNull()?.let{
@@ -57,5 +62,8 @@ class Hold(
         }
     }
 
+}
 
+fun main() {
+    print(createHoldFromConfig(DEFAULT_CONFIG_FILE).toString())
 }

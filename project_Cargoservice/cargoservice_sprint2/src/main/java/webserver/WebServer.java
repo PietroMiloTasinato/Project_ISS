@@ -21,10 +21,7 @@ import unibo.basicomm23.ws.WsConnection;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Observable;
-import java.util.StringTokenizer;
+import java.util.*;
 import java.util.concurrent.Semaphore;
 
 public class WebServer {
@@ -35,8 +32,8 @@ public class WebServer {
 	private static volatile Interaction tcpIoPortConn = null;
 	private static volatile boolean pollingActivate = true;
 	private static Semaphore semaphore = new Semaphore(1);
-	private static String serviceStatus;
-	private static String holdStatus;
+	private static String serviceStatus = null;
+	private static String holdStatus = null;
 
 	public static void setUpWebServer() throws Exception {
 		if (webServer == null) {
@@ -64,6 +61,12 @@ public class WebServer {
 		webServer.ws("/webgui", ws -> {
 			ws.onConnect( ctx -> {
 				webGuiCtxMap.put(ctx.sessionId(), ctx);
+				if(serviceStatus != null){
+					ctx.send(serviceStatus);
+				}
+				if(holdStatus != null){
+					ctx.send(holdStatus);
+				}
 				CommUtils.outgreen("server: connection established");
 			});
 			ws.onMessage(ctx -> {
@@ -72,11 +75,11 @@ public class WebServer {
 					IApplMessage dispatch = CommUtils.buildDispatch(
 							"webgui",
 							"press_button",
-							"press_button(" + ctx.sessionId() + ")",
-							"io_port");
+							"press_button('" + ctx.sessionId() + "')",
+							"ioport");
 					tcpIoPortConn.forward(dispatch);
+					CommUtils.outcyan("Message from webgui: " + dispatch);
 				}
-				CommUtils.outcyan("Message from webgui: " + message);
 			});
 			ws.onClose(ctx -> {
 				webGuiCtxMap.remove(ctx.sessionId());
@@ -114,7 +117,16 @@ public class WebServer {
 				String rawMessage = ctx.message();
 				try {
 					IApplMessage message = ApplMessage.buildFromStruct(rawMessage);
-					String jsonMessage = handleIoPortMessage(message);
+					String content = message.msgContent().replace("'", "");
+					String jsonMessage;
+					if(Objects.equals(message.msgId(), "update_service")) {
+						jsonMessage = "{\"service_status\":\"" + content + "\"}";
+						serviceStatus = jsonMessage;
+					} else if (Objects.equals(message.msgId(), "update_hold")) {
+						jsonMessage = "{\"hold_status\":" + content + "}";
+						holdStatus = jsonMessage;
+					} else throw new IllegalArgumentException("Invalid message id");
+					CommUtils.outcyan("Mesage to display: " + jsonMessage);
 					for (WsConnectContext webGuiCtx : webGuiCtxMap.values()) {
 						webGuiCtx.send(jsonMessage);
 					}
@@ -123,6 +135,8 @@ public class WebServer {
 				}
 			});
 			ws.onClose(ctx -> {
+				holdStatus = null;
+				serviceStatus = null;
 				CommUtils.outcyan("Display connection closed.");
 			});
 		});
@@ -136,7 +150,7 @@ public class WebServer {
 					tcpIoPortConn = ConnectionFactory.createClientSupport23(ProtocolType.tcp, "localhost", "8000");
 					Thread.sleep(2000);
 				}
-				IApplMessage dispatch = CommUtils.buildDispatch("webgui", "link_webgui", "link_webgui(0)", "io_port");
+				IApplMessage dispatch = CommUtils.buildDispatch("webgui", "link_webgui", "link_webgui(0)", "ioport");
 				tcpIoPortConn.forward(dispatch);
 			} catch (Exception e) {
 				CommUtils.outyellow("Io port scanning thread crashed: " + e);
@@ -162,6 +176,10 @@ public class WebServer {
 				obj.put("state", "Retry later");
 				obj.put("slot", "No slot assigned");
 			}
+			case "completed" -> {
+				obj.put("state", "No requests sent");
+				obj.put("slot", "No slot assigned");
+			}
             default -> throw new IllegalArgumentException();
 		}
 		return obj.toString();
@@ -170,9 +188,9 @@ public class WebServer {
 	private static String extractSessionId(IApplMessage message) throws IndexOutOfBoundsException{
 		String content = message.msgContent();
 		int firstIndex = content.indexOf('(') + 1;
-		int lastIndex = content.indexOf(')');
-		if(lastIndex == -1) lastIndex = content.indexOf(',');
-		return content.substring(firstIndex, lastIndex);
+		int lastIndex = content.indexOf(',');
+		if(lastIndex == -1) lastIndex = content.indexOf(')');
+		return content.substring(firstIndex, lastIndex).replace("'", "");
 	}
 	
 	public static void main(String[] args) throws Exception {

@@ -33,14 +33,14 @@ class Sonar_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=f
 		return { //this:ActionBasciFsm
 				state("idle") { //this:State
 					action { //it:State
-						CommUtils.outgreen("SONAR_HANDLER | Ready")
+						CommUtils.outmagenta("SONAR_HANDLER | Ready")
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t023",targetState="estimating_distance",cond=whenRequest("detect_container"))
-					transition(edgeName="t024",targetState="recalibrating",cond=whenRequest("recalibrate_sonar"))
+					 transition(edgeName="t027",targetState="estimating_distance",cond=whenRequest("detect_container"))
+					transition(edgeName="t028",targetState="recalibrating",cond=whenRequest("recalibrate_sonar"))
 				}	 
 				state("estimating_distance") { //this:State
 					action { //it:State
@@ -49,17 +49,17 @@ class Sonar_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=f
 									var reply = Conn?.request(msg)
 									val msgId = reply?.msgId() ?: ""
 						if(  msgId == "p_container_detected"  
-						 ){CommUtils.outgreen("SONAR_HANDLER | Container detected")
+						 ){CommUtils.outmagenta("SONAR_HANDLER | Container detected")
 						answer("detect_container", "container_detected", "container_detected(0)"   )  
 						}
 						else
 						 {if(  msgId == "p_sonar_timeout"  
-						  ){CommUtils.outyellow("SONAR_HANDLER | timeout")
+						  ){CommUtils.outmagenta("SONAR_HANDLER | timeout")
 						 answer("detect_container", "sonar_timeout", "sonar_timeout(0)"   )  
 						 }
 						 else
 						  {if(  msgId == "p_sonar_failure"  
-						   ){CommUtils.outred("SONAR_HANDLER | failure")
+						   ){CommUtils.outmagenta("SONAR_HANDLER | failure")
 						  answer("detect_container", "sonar_failure", "sonar_failure(0)"   )  
 						  }
 						  }
@@ -73,14 +73,14 @@ class Sonar_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=f
 				}	 
 				state("recalibrating") { //this:State
 					action { //it:State
-						CommUtils.outgreen("SONAR_HANDLER | Sonar recalibration")
+						CommUtils.outmagenta("SONAR_HANDLER | Sonar recalibration")
 						
 									val msg = unibo.basicomm23.utils.CommUtils.buildRequest("sonar_handler", "recalibrate_sonar", "recalibrate_sonar", "picow")
 									var reply = Conn?.request(msg)
 									println(reply)
 									val msgId = reply?.msgId() ?: ""
 						if(  msgId == "p_sonar_recalibrated"  
-						 ){CommUtils.outgreen("SONAR_HANDLER | Sonar operational")
+						 ){CommUtils.outmagenta("SONAR_HANDLER | Sonar operational")
 						answer("recalibrate_sonar", "sonar_recalibrated", "sonar_recalibrated(0)"   )  
 						}
 						//genTimer( actor, state )

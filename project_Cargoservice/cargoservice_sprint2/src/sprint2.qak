@@ -3,7 +3,8 @@ System sprint2
 Request request_to_load: request_to_load(ARG)
 Reply retrylater: retrylater(ARG) for request_to_load
 Reply rejected: rejected(ARG) for request_to_load
-Reply engaged: engaged(SLOT) for request_to_load
+Reply engaged: engaged(Session, SLOT) for request_to_load
+Dispatch loading_completed:loading_completed(ARG)
 
 Request ask_for_slot:ask_for_slot(ARG)
 Reply slot_assigned:slot_assigned(ID) for ask_for_slot
@@ -32,14 +33,12 @@ Reply moverobotfailed:  moverobotfailed(PLANDONE, PLANTODO) for moverobot
 Request setdirection:dir(D)
 Reply setdirectiondone : pos(PX,PY) for setdirection
 
-Event ioport_occupied:io_port_occupied(ARG)
 Event service_status:service_status(ARG)
+Event hold_status:hold_status(STATUS)
 Dispatch press_button:press_button(ARG) //simulazione della pressione del pulsante IOPort
 Dispatch link_webgui:link_webgui(ARG)
-Dispatch hold_status:hold_status(STATUS)
 
 Context ctx_cargoservice ip [host="localhost" port=8000]
-Context ctx_picow ip [host="localhost" port=8012]
 Context ctx_smartrobot ip [host="127.0.0.1" port=8020]
 
 ExternalQActor robotsmart context ctx_smartrobot
@@ -51,17 +50,23 @@ QActor cargoservice context ctx_cargoservice{
 		var Io_port_occupied = false
 		var System_out_of_service = false
 		var Is_engaged = false
-		val ServiceStatus: String
-			get() = if(!System_out_of_service) "Service working" else "Out of service"
 		var Slot_id: String = ""
 		val Robot_path = mutableListOf<String>()
 		var Target = ""
 		var Direction = ""
+		var Session = ""
 	#]
 	
 	State setup initial{
 		println("CARGOSERVICE | Starting") color green
 		forward robotsmart -m setrobotstate : setpos(0,0,down)
+		println("CARGOSERVICE | Waiting for io port connection") color green
+	} Transition t20
+	whenMsg link_webgui -> send_status
+	
+	State send_status{
+		println("CARGOSERVICE | io port connection established") color green
+		emit service_status:service_status($System_out_of_service)
 	} Goto disengaged
 	
 	//attesa di una nuova richiesta
@@ -74,6 +79,7 @@ QActor cargoservice context ctx_cargoservice{
             Slot_id = ""
             Target = ""
             Robot_path.clear()
+            Session = ""
             
 		#]
 		
@@ -81,19 +87,22 @@ QActor cargoservice context ctx_cargoservice{
 	    
 		println("CARGOSERVICE | Ready") color green
 	} Transition t0
+		whenMsg link_webgui -> send_status
 		whenRequest request_to_load -> start_engage
 		whenReply sonar_recalibrated -> sonar_reset
 		
 	State start_engage{
+		onMsg(request_to_load:request_to_load(Session)){
+			[# Session = "'${payloadArg(0)}'" #]
+		}
 		
 	} Goto retry_state
 		if [# Io_port_occupied || System_out_of_service #]
 		else ask_slot
 		
 	State retry_state {
-		
 		println("CARGOSERVICE | Retry later: service unavailable") color yellow
-		replyTo request_to_load with retrylater:retrylater(0)
+		replyTo request_to_load with retrylater:retrylater($Session)
 
     } Goto disengaged
     
@@ -113,7 +122,7 @@ QActor cargoservice context ctx_cargoservice{
         
     State hold_full {
 
-        replyTo request_to_load with rejected:rejected(0)
+        replyTo request_to_load with rejected:rejected($Session)
 
     } Goto disengaged
 
@@ -126,10 +135,10 @@ QActor cargoservice context ctx_cargoservice{
 				Robot_path.addAll(listOf("ioport", "slot5", Slot_id, "home"))
 			#]
 			
-			println("CARGOSERVICE | Slot assigned: $Slot_id") color yellow
+			println("CARGOSERVICE | Slot assigned: $Slot_id") color green
 			// prenotazione dello slot: FREE -> BOOKED (ask_for_slot e' in sola lettura)
 			forward hold -m change_slot_status:change_slot_status($Slot_id, BOOKED)
-			replyTo request_to_load with engaged:engaged($Slot_id)
+			replyTo request_to_load with engaged:engaged($Session, $Slot_id)
 			// Start blinking the led
 			forward led_handler -m start_blinking:start_blinking(0)
 			
@@ -138,10 +147,12 @@ QActor cargoservice context ctx_cargoservice{
 		
 	// rilevamento container
 	State request_sonar {
-
+		[# Io_port_occupied = true #]
+		forward hold -m change_slot_status:change_slot_status(ioport, BOOKED)
         request sonar_handler -m detect_container:detect_container(0)
 
-    } Goto wait_sonar
+    } Goto container_ready
+    //Goto wait_sonar
 
 
     State wait_sonar {
@@ -154,8 +165,7 @@ QActor cargoservice context ctx_cargoservice{
     
     State container_ready {
 
-        [# Io_port_occupied = true #]
-
+        forward hold -m change_slot_status:change_slot_status(ioport, OCCUPIED)
         println("CARGOSERVICE | Container detected") color green
 
     } Goto check_target
@@ -167,8 +177,11 @@ QActor cargoservice context ctx_cargoservice{
     } Goto disengaged
 	
 	State handle_sonar_failure {
-		[# System_out_of_service = true #]
-		emit service_status:service_status($ServiceStatus)
+		[# 
+			System_out_of_service = true 
+		#]
+		forward hold -m change_slot_status:change_slot_status($Slot_id, FREE)
+		emit service_status:service_status($System_out_of_service)
 		request sonar_handler -m recalibrate_sonar:recalibrate_sonar(0)
 		
 	} Goto disengaged
@@ -177,7 +190,7 @@ QActor cargoservice context ctx_cargoservice{
 		[# 
 			System_out_of_service = false 
 		#]
-		emit service_status:service_status($ServiceStatus)
+		emit service_status:service_status($System_out_of_service)
 		
 	} Goto disengaged
 	
@@ -201,10 +214,11 @@ QActor cargoservice context ctx_cargoservice{
 	
 	// retrylater solo finchè il container è ancora nell'IOPort
 	State retry_wait_point {
-
-		println("CARGOSERVICE | Retry later: IOPort occupied") color yellow
-        replyTo request_to_load with retrylater:retrylater(0)
-
+		onMsg(request_to_load:request_to_load(S)){
+			[# var S = "'${payloadArg(0)}'" #]
+			println("CARGOSERVICE | Retry later: IOPort occupied") color green
+        	replyTo request_to_load with retrylater:retrylater($S)
+		}
     } Goto wait_point
     
     // movimento robot tramite RobotSmart26
@@ -231,10 +245,11 @@ QActor cargoservice context ctx_cargoservice{
         
     // retrylater solo finchè il container è ancora nell'IOPort (il robot non l'ha ancora prelevato)
     State retry_wait_robot {
-
-		println("CARGOSERVICE | Retry later: IOPort occupied") color yellow
-        replyTo request_to_load with retrylater:retrylater(0)
-
+    	onMsg(request_to_load:request_to_load(S)){
+			println("CARGOSERVICE | Retry later: IOPort occupied") color green
+			[# val S = "'${payloadArg(0)}'" #]
+        	replyTo request_to_load with retrylater:retrylater($S)
+        }
     } Goto wait_robot
     
     State moverobotdone{
@@ -248,7 +263,7 @@ QActor cargoservice context ctx_cargoservice{
 		delay 2000
 		if [# Target == "ioport" #]{
 			[# Io_port_occupied = false #]
-			emit ioport_occupied:ioport_occupied(false)
+			forward hold -m change_slot_status:change_slot_status(ioport, FREE)
 		}
 	} Goto marking_container
         if [# Target == "slot5" #]
@@ -265,9 +280,11 @@ QActor cargoservice context ctx_cargoservice{
 	// Le request_to_load che arrivano durante l'attesa (IOPort già libera) restano in coda
 	// e sono valutate al ritorno in disengaged.
 	State marking_container{
-		println("CARGOSERVICE | Marking container...") color magenta
+		forward hold -m change_slot_status:change_slot_status(slot5, OCCUPIED)
+		println("CARGOSERVICE | Marking container...") color green
 		delay 3000 //attesa di 3 sec
-		println("CARGOSERVICE | Done") color magenta
+		println("CARGOSERVICE | Done") color green
+		forward hold -m change_slot_status:change_slot_status(slot5, FREE)
 	} Goto check_target
 	
 	// aggiornamento stiva
@@ -281,7 +298,7 @@ QActor cargoservice context ctx_cargoservice{
     // caricamento completato
     State loading_completed {
         println("CARGOSERVICE | Loading completed") color green
-
+        forward ioport -m loading_completed:loading_completed($Session)
     } Goto disengaged
 	
 }
@@ -291,11 +308,20 @@ QActor hold context ctx_cargoservice{
 	[# val Hold = main.kotlin.Hold.Companion.createHoldFromConfig() #]
 	
 	State idle initial{
-		println("HOLD | Ready") color green
+		println("HOLD | Ready") color red
+		println("HOLD | Waiting for io port connection") color red
 	}Transition t0
 		whenRequest ask_for_slot -> get_slot
 		whenRequest ask_for_point -> get_point
 		whenMsg change_slot_status -> update_map
+		whenMsg link_webgui -> send_status
+		
+	State send_status{
+		[# val HoldStatus = Hold.toString() #]
+		println("HOLD | $HoldStatus") color red
+		emit hold_status:hold_status($HoldStatus)
+		println("HOLD | Io port connection established") color red
+	}Goto idle
 	
 	State get_slot{
 		[# val SlotAssigned = Hold.getFreeSlot() #]
@@ -340,13 +366,12 @@ QActor hold context ctx_cargoservice{
 	                val HoldStatus = Hold.toString()
 	            #]
 
-				forward io_port -m hold_status:hold_status($HoldStatus)
-	            println("HOLD | ${ReceivedSlot} changed status to ${ReceivedStatus}") color green
+				emit hold_status:hold_status($HoldStatus)
+	            println("HOLD | ${ReceivedSlot} changed status to ${ReceivedStatus}") color red
 	
 	        } else {
 	
-	            println("HOLD | Invalid container code")
-	                color red
+	            println("HOLD | Invalid container code") color red
 	        }
 		}
 	} Goto idle
@@ -354,27 +379,22 @@ QActor hold context ctx_cargoservice{
 }
 
 
-QActor io_port context ctx_cargoservice {
+QActor ioport context ctx_cargoservice {
 	
 	[#
-        var RequestsSent = 0
-        var PendingRequests = 0
         var IoportConn: unibo.basicomm23.interfaces.Interaction? = null
         var DisplayConn: unibo.basicomm23.interfaces.Interaction? = null
-        var AcceptedRequests = 0
-        var RejectedRequests = 0
-        var RetryRequests = 0
-        var Session: String = ""
+        fun getServiceStatus(System_out_of_service: Boolean) = if(!System_out_of_service) "'Service working'" else "'Out of service'"
     #]
 	
 	State idle initial {
-		[# Session = "" #]
-		println("IOPORT_MOCK | Ready") color green
+		println("IOPORT | Ready") color yellow
 
 	} Transition t0
 		whenMsg press_button -> handle_press
 		whenMsg link_webgui -> link_webgui
-		whenMsg hold_status -> update_display
+		whenMsg loading_completed -> completed
+		whenEvent hold_status -> update_display
 		whenEvent service_status -> update_service
     
     
@@ -383,7 +403,9 @@ QActor io_port context ctx_cargoservice {
     		IoportConn = unibo.basicomm23.utils.ConnectionFactory.createClientSupport23(unibo.basicomm23.msg.ProtocolType.ws, "localhost:8010", "ioport")
     		DisplayConn =  unibo.basicomm23.utils.ConnectionFactory.createClientSupport23(unibo.basicomm23.msg.ProtocolType.ws, "localhost:8010", "display")
     	#]
-    	println("IOPORT_MOCK | Connection: $Conn") color yellow 
+    	println("IOPORT | webgui connection established") color yellow 
+    	forward hold -m link_webgui:link_webgui(0)
+    	forward cargoservice -m link_webgui:link_webgui(0)
     }Goto idle
     
     // simulazione pressione pulsante
@@ -391,19 +413,14 @@ QActor io_port context ctx_cargoservice {
 
         onMsg(press_button:press_button(SESSION)) {
 
-            [#
-                RequestsSent++
-                PendingRequests++
-                Session = payloadArg(0)
-            #]
+			[# val Session = "'${payloadArg(0)}'" #]
 
-            println("IOPORT_MOCK | Button pressed") color yellow
-
-            println("IOPORT_MOCK | Sending load request") color yellow
+            println("IOPORT | Button pressed") color yellow
+            println("IOPORT | Sending load request with session: $Session") color yellow
+        
+       		request cargoservice -m request_to_load:request_to_load($Session)
+        
         }
-
-        request cargoservice -m request_to_load:request_to_load(0)
-
     } Transition t1
     	whenReply engaged -> accepted
         whenReply rejected -> rejected_state
@@ -412,19 +429,33 @@ QActor io_port context ctx_cargoservice {
     // richiesta accettata  
     State accepted {
 
-        onMsg(engaged:engaged(SLOT)) {
+        onMsg(engaged:engaged(Session, SLOT)) {
 
             [#	
-                val AssignedSlot = payloadArg(0)
-                AcceptedRequests++
-                PendingRequests = (PendingRequests - 1).coerceAtLeast(0)
-                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "accepted", "accepted($Session, $AssignedSlot)", "webgui")
+            	val Session = "'${payloadArg(0)}'"
+                val AssignedSlot = payloadArg(1)
+                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("ioport", "accepted", "accepted($Session, $AssignedSlot)", "webgui")
                 IoportConn?.forward(msg)
             #]
 
-            println("IOPORT_MOCK | Request accepted") color green
+            println("IOPORT | Request accepted: $Session") color yellow
 
-            println("IOPORT_MOCK | Assigned slot: $AssignedSlot") color green
+            println("IOPORT | Assigned slot: $AssignedSlot") color yellow
+        }
+
+    } Goto idle
+    
+    State completed {
+
+        onMsg(loading_completed:loading_completed(Session)) {
+
+            [#	
+            	val Session = "'${payloadArg(0)}'"
+                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("ioport", "completed", "completed($Session)", "webgui")
+                IoportConn?.forward(msg)
+            #]
+
+            println("IOPORT | Request completed: $Session") color yellow
         }
 
     } Goto idle
@@ -435,13 +466,13 @@ QActor io_port context ctx_cargoservice {
     	onMsg(rejected:rejected(ARG)) {
 
             [#
-                PendingRequests = (PendingRequests - 1).coerceAtLeast(0)
-                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "rejected", "rejected($Session)", "webgui")
+            	val Session = "'${payloadArg(0)}'"
+                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("ioport", "rejected", "rejected($Session)", "webgui")
                 IoportConn?.forward(msg)
             #]
 
-            println("IOPORT_MOCK | Request rejected") color red
-            println("IOPORT_MOCK | Hold is full") color red
+            println("IOPORT | Request rejected") color yellow
+            println("IOPORT | Hold is full") color yellow
         }
 
     } Goto idle
@@ -452,12 +483,12 @@ QActor io_port context ctx_cargoservice {
     	onMsg(retrylater:retrylater(ARG)) {
 
             [#
-                PendingRequests = (PendingRequests - 1).coerceAtLeast(0)
-                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "retrylater", "retrylater", "webgui")
+            	val Session = "'${payloadArg(0)}'"
+                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("ioport", "retrylater", "retrylater($Session)", "webgui")
                 IoportConn?.forward(msg)
             #]
 
-            println("IOPORT_MOCK | Retry later")color yellow
+            println("IOPORT | Retry later") color yellow
         }
 
     } Goto idle
@@ -465,20 +496,22 @@ QActor io_port context ctx_cargoservice {
         State update_display{
     	onMsg(hold_status:hold_status(STATUS)){
     		[# 
-    			val status = payloadArg(0)
-    			val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "update_hold", "$status", "webgui")
+    			val status = "'${payloadArg(0)}'"
+    			val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("ioport", "update_hold", "$status", "webgui")
     			DisplayConn?.forward(msg)
     		#]
+    		println("IOPORT | Hold state changed") color yellow
     	}
     }Goto idle
     
     State update_service{
     	onMsg(service_status:service_status(STATUS)){
     		[# 
-    			val status = payloadArg(0)
-    			val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "update_service", "$status", "webgui")
+    			val status = getServiceStatus(payloadArg(0).toBoolean())
+    			val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("ioport", "update_service", "$status", "webgui")
     			DisplayConn?.forward(msg)
     		#]
+    		println("IOPORT | Service state changed") color yellow
     	}
     }Goto idle
 }
@@ -489,7 +522,7 @@ QActor sonar_handler context ctx_cargoservice{
 	[# val Conn = unibo.basicomm23.utils.ConnectionFactory.createClientSupport23(unibo.basicomm23.msg.ProtocolType.tcp, "172.20.10.2", "8012") #]
 	
 	State idle initial{
-		println("SONAR_HANDLER | Ready") color green
+		println("SONAR_HANDLER | Ready") color magenta
 	} Transition t0
 		whenRequest detect_container -> estimating_distance
 		whenRequest recalibrate_sonar -> recalibrating
@@ -503,18 +536,18 @@ QActor sonar_handler context ctx_cargoservice{
 		#]
 
 		if[# msgId == "p_container_detected" #] {
-			println("SONAR_HANDLER | Container detected") color green
+			println("SONAR_HANDLER | Container detected") color magenta
 			replyTo detect_container with container_detected:container_detected(0)
 		}
 		else {
 			if[# msgId == "p_sonar_timeout" #]{
-				println("SONAR_HANDLER | timeout") color yellow
+				println("SONAR_HANDLER | timeout") color magenta
 				replyTo detect_container with sonar_timeout:sonar_timeout(0)
 			}
 			else {
 				if[# msgId == "p_sonar_failure" #]{
 					
-					println("SONAR_HANDLER | failure") color red
+					println("SONAR_HANDLER | failure") color magenta
 					replyTo detect_container with sonar_failure:sonar_failure(0)
 				}
 			
@@ -526,7 +559,7 @@ QActor sonar_handler context ctx_cargoservice{
         
 	State recalibrating {
 		
-		println("SONAR_HANDLER | Sonar recalibration") color green
+		println("SONAR_HANDLER | Sonar recalibration") color magenta
 		[#
 			val msg = unibo.basicomm23.utils.CommUtils.buildRequest("sonar_handler", "recalibrate_sonar", "recalibrate_sonar", "picow")
 			var reply = Conn?.request(msg)
@@ -535,7 +568,7 @@ QActor sonar_handler context ctx_cargoservice{
 		#]
 		
 		if[# msgId == "p_sonar_recalibrated" #] {
-			println("SONAR_HANDLER | Sonar operational") color green
+			println("SONAR_HANDLER | Sonar operational") color magenta
 			replyTo recalibrate_sonar with sonar_recalibrated:sonar_recalibrated(0)
 		}
 	}
@@ -547,7 +580,7 @@ QActor led_handler context ctx_cargoservice{
 	
 	State off initial {
 		
-		println("LED_HANDLER | Off") color red
+		println("LED_HANDLER | Off") color blue
 		[#
 			val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("led_handler", "stop_blink", "stop_blink", "picow")
 			Conn?.forward(msg)
@@ -558,7 +591,7 @@ QActor led_handler context ctx_cargoservice{
 		
 	State on {
 		
-		println("LED_HANDLER | Blinking") color green
+		println("LED_HANDLER | Blinking") color blue
 		[#
 			val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("led_handler", "blink_led", "blink_led", "picow")
 			Conn?.forward(msg)

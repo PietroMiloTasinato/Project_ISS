@@ -38,7 +38,7 @@ class HoldDeserializer : JsonDeserializer<IHold> {
             )
             when (set.key) {
                 "slot5" -> slot5 = Slot(set.key, ISlot.Status.FREE, point)
-                "io_port" -> ioPort = Slot(set.key, ISlot.Status.FREE, point)
+                "ioport" -> ioPort = Slot(set.key, ISlot.Status.FREE, point)
                 "home" -> home = point
                 else -> {
                     val slot = Slot(set.key, ISlot.Status.FREE, point)

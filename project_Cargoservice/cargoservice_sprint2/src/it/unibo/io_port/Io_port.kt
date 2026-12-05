@@ -30,35 +30,31 @@ class Io_port ( name: String, scope: CoroutineScope, isconfined: Boolean=false, 
 		//val interruptedStateTransitions = mutableListOf<Transition>()
 		//IF actor.withobj !== null val actor.withobj.name� = actor.withobj.method�ENDIF
 		
-		        var RequestsSent = 0
-		        var PendingRequests = 0
 		        var IoportConn: unibo.basicomm23.interfaces.Interaction? = null
 		        var DisplayConn: unibo.basicomm23.interfaces.Interaction? = null
-		        var AcceptedRequests = 0
-		        var RejectedRequests = 0
-		        var RetryRequests = 0
-		        var Session: String = ""
+		        fun getServiceStatus(System_out_of_service: Boolean) = if(!System_out_of_service) "'Service working'" else "'Out of service'"
 		return { //this:ActionBasciFsm
 				state("idle") { //this:State
 					action { //it:State
-						 Session = ""  
-						CommUtils.outgreen("IOPORT_MOCK | Ready")
+						CommUtils.outyellow("IOPORT | Ready")
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t016",targetState="handle_press",cond=whenDispatch("press_button"))
-					transition(edgeName="t017",targetState="link_webgui",cond=whenDispatch("link_webgui"))
-					transition(edgeName="t018",targetState="update_display",cond=whenDispatch("hold_status"))
-					transition(edgeName="t019",targetState="update_service",cond=whenEvent("service_status"))
+					 transition(edgeName="t019",targetState="handle_press",cond=whenDispatch("press_button"))
+					transition(edgeName="t020",targetState="link_webgui",cond=whenDispatch("link_webgui"))
+					transition(edgeName="t021",targetState="update_display",cond=whenEvent("hold_status"))
+					transition(edgeName="t022",targetState="update_service",cond=whenEvent("service_status"))
 				}	 
 				state("link_webgui") { //this:State
 					action { //it:State
 						 
 						    		IoportConn = unibo.basicomm23.utils.ConnectionFactory.createClientSupport23(unibo.basicomm23.msg.ProtocolType.ws, "localhost:8010", "ioport")
 						    		DisplayConn =  unibo.basicomm23.utils.ConnectionFactory.createClientSupport23(unibo.basicomm23.msg.ProtocolType.ws, "localhost:8010", "display")
-						CommUtils.outyellow("IOPORT_MOCK | Connection: $Conn")
+						CommUtils.outyellow("IOPORT | webgui connection established")
+						forward("link_webgui", "link_webgui(0)" ,"hold" ) 
+						forward("link_webgui", "link_webgui(0)" ,"cargoservice" ) 
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002
@@ -70,35 +66,31 @@ class Io_port ( name: String, scope: CoroutineScope, isconfined: Boolean=false, 
 					action { //it:State
 						if( checkMsgContent( Term.createTerm("press_button(ARG)"), Term.createTerm("press_button(SESSION)"), 
 						                        currentMsg.msgContent()) ) { //set msgArgList
-								
-								                RequestsSent++
-								                PendingRequests++
-								                Session = payloadArg(0)
-								CommUtils.outyellow("IOPORT_MOCK | Button pressed")
-								CommUtils.outyellow("IOPORT_MOCK | Sending load request")
+								 val Session = "'${payloadArg(0)}'"  
+								CommUtils.outyellow("IOPORT | Button pressed")
+								CommUtils.outyellow("IOPORT | Sending load request with session: $Session")
+								request("request_to_load", "request_to_load($Session)" ,"cargoservice" )  
 						}
-						request("request_to_load", "request_to_load(0)" ,"cargoservice" )  
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t120",targetState="accepted",cond=whenReply("engaged"))
-					transition(edgeName="t121",targetState="rejected_state",cond=whenReply("rejected"))
-					transition(edgeName="t122",targetState="retry_state",cond=whenReply("retrylater"))
+					 transition(edgeName="t123",targetState="accepted",cond=whenReply("engaged"))
+					transition(edgeName="t124",targetState="rejected_state",cond=whenReply("rejected"))
+					transition(edgeName="t125",targetState="retry_state",cond=whenReply("retrylater"))
 				}	 
 				state("accepted") { //this:State
 					action { //it:State
-						if( checkMsgContent( Term.createTerm("engaged(SLOT)"), Term.createTerm("engaged(SLOT)"), 
+						if( checkMsgContent( Term.createTerm("engaged(Session,SLOT)"), Term.createTerm("engaged(Session,SLOT)"), 
 						                        currentMsg.msgContent()) ) { //set msgArgList
 									
-								                val AssignedSlot = payloadArg(0)
-								                AcceptedRequests++
-								                PendingRequests = (PendingRequests - 1).coerceAtLeast(0)
+								            	val Session = "'${payloadArg(0)}'"
+								                val AssignedSlot = payloadArg(1)
 								                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "accepted", "accepted($Session, $AssignedSlot)", "webgui")
 								                IoportConn?.forward(msg)
-								CommUtils.outgreen("IOPORT_MOCK | Request accepted")
-								CommUtils.outgreen("IOPORT_MOCK | Assigned slot: $AssignedSlot")
+								CommUtils.outyellow("IOPORT | Request accepted: $Session")
+								CommUtils.outyellow("IOPORT | Assigned slot: $AssignedSlot")
 						}
 						//genTimer( actor, state )
 					}
@@ -112,11 +104,11 @@ class Io_port ( name: String, scope: CoroutineScope, isconfined: Boolean=false, 
 						if( checkMsgContent( Term.createTerm("rejected(ARG)"), Term.createTerm("rejected(ARG)"), 
 						                        currentMsg.msgContent()) ) { //set msgArgList
 								
-								                PendingRequests = (PendingRequests - 1).coerceAtLeast(0)
+								            	val Session = "'${payloadArg(0)}'"
 								                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "rejected", "rejected($Session)", "webgui")
 								                IoportConn?.forward(msg)
-								CommUtils.outred("IOPORT_MOCK | Request rejected")
-								CommUtils.outred("IOPORT_MOCK | Hold is full")
+								CommUtils.outyellow("IOPORT | Request rejected")
+								CommUtils.outyellow("IOPORT | Hold is full")
 						}
 						//genTimer( actor, state )
 					}
@@ -130,10 +122,10 @@ class Io_port ( name: String, scope: CoroutineScope, isconfined: Boolean=false, 
 						if( checkMsgContent( Term.createTerm("retrylater(ARG)"), Term.createTerm("retrylater(ARG)"), 
 						                        currentMsg.msgContent()) ) { //set msgArgList
 								
-								                PendingRequests = (PendingRequests - 1).coerceAtLeast(0)
-								                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "retrylater", "retrylater", "webgui")
+								            	val Session = "'${payloadArg(0)}'"
+								                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "retrylater", "retrylater($Session)", "webgui")
 								                IoportConn?.forward(msg)
-								CommUtils.outyellow("IOPORT_MOCK | Retry later")
+								CommUtils.outyellow("IOPORT | Retry later")
 						}
 						//genTimer( actor, state )
 					}
@@ -147,9 +139,10 @@ class Io_port ( name: String, scope: CoroutineScope, isconfined: Boolean=false, 
 						if( checkMsgContent( Term.createTerm("hold_status(STATUS)"), Term.createTerm("hold_status(STATUS)"), 
 						                        currentMsg.msgContent()) ) { //set msgArgList
 								 
-								    			val status = payloadArg(0)
+								    			val status = "'${payloadArg(0)}'"
 								    			val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "update_hold", "$status", "webgui")
 								    			DisplayConn?.forward(msg)
+								CommUtils.outyellow("IOPORT | Hold state changed")
 						}
 						//genTimer( actor, state )
 					}
@@ -163,9 +156,10 @@ class Io_port ( name: String, scope: CoroutineScope, isconfined: Boolean=false, 
 						if( checkMsgContent( Term.createTerm("service_status(ARG)"), Term.createTerm("service_status(STATUS)"), 
 						                        currentMsg.msgContent()) ) { //set msgArgList
 								 
-								    			val status = payloadArg(0)
+								    			val status = getServiceStatus(payloadArg(0).toBoolean())
 								    			val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("io_port", "update_service", "$status", "webgui")
 								    			DisplayConn?.forward(msg)
+								CommUtils.outyellow("IOPORT | Service state changed")
 						}
 						//genTimer( actor, state )
 					}

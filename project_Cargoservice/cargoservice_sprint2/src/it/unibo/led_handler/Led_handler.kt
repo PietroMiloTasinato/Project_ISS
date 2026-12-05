@@ -33,7 +33,7 @@ class Led_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=fal
 		return { //this:ActionBasciFsm
 				state("off") { //this:State
 					action { //it:State
-						CommUtils.outred("LED_HANDLER | Off")
+						CommUtils.outblue("LED_HANDLER | Off")
 						
 									val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("led_handler", "stop_blink", "stop_blink", "picow")
 									Conn?.forward(msg)
@@ -42,12 +42,12 @@ class Led_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=fal
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t025",targetState="on",cond=whenDispatch("start_blinking"))
-					transition(edgeName="t026",targetState="off",cond=whenDispatch("stop_blinking"))
+					 transition(edgeName="t029",targetState="on",cond=whenDispatch("start_blinking"))
+					transition(edgeName="t030",targetState="off",cond=whenDispatch("stop_blinking"))
 				}	 
 				state("on") { //this:State
 					action { //it:State
-						CommUtils.outgreen("LED_HANDLER | Blinking")
+						CommUtils.outblue("LED_HANDLER | Blinking")
 						
 									val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("led_handler", "blink_led", "blink_led", "picow")
 									Conn?.forward(msg)
@@ -56,8 +56,8 @@ class Led_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=fal
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t127",targetState="off",cond=whenDispatch("stop_blinking"))
-					transition(edgeName="t128",targetState="on",cond=whenDispatch("start_blinking"))
+					 transition(edgeName="t131",targetState="off",cond=whenDispatch("stop_blinking"))
+					transition(edgeName="t132",targetState="on",cond=whenDispatch("start_blinking"))
 				}	 
 			}
 		}

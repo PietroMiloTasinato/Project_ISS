@@ -201,7 +201,7 @@ task run0(type: JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     main = 'it.unibo.ctx_cargoservice.MainCtx_cargoserviceKt'
 }
-
+/*
 task cargoservice(type: JavaExec) {
     group = "Execution"
     description = "Run the main class with JavaExecTask"
@@ -223,7 +223,7 @@ task webgui(type: JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     main = 'webserver.WebServer'
 }
-
+*/
 /*
 //TODO
 tasks.register('copyReport', Copy) {
