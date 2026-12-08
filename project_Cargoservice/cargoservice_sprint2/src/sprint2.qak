@@ -570,7 +570,8 @@ QActor sonar_handler context ctx_cargoservice{
 			println("SONAR_HANDLER | Sonar operational") color magenta
 			replyTo recalibrate_sonar with sonar_recalibrated:sonar_recalibrated(0)
 		}
-	}
+
+	} Goto idle
 }
 
 QActor led_handler context ctx_cargoservice{
