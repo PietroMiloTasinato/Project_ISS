@@ -27,6 +27,8 @@ reply( moverobotdone, moverobotdone(ARG) ).  %%for moverobot
 reply( moverobotfailed, moverobotfailed(PLANDONE,PLANTODO) ).  %%for moverobot
 request( setdirection, dir(D) ).
 reply( setdirectiondone, pos(PX,PY) ).  %%for setdirection
+request( tuneAtHome, tuneAtHome(ARG) ).
+reply( tuneDone, tuneDone(ARG) ).  %%for tuneAtHome
 event( service_status, service_status(ARG) ).
 event( hold_status, hold_status(STATUS) ).
 dispatch( press_button, press_button(ARG) ).

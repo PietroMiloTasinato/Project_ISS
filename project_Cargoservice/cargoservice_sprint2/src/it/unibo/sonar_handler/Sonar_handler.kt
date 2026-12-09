@@ -39,8 +39,8 @@ class Sonar_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=f
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t027",targetState="estimating_distance",cond=whenRequest("detect_container"))
-					transition(edgeName="t028",targetState="recalibrating",cond=whenRequest("recalibrate_sonar"))
+					 transition(edgeName="t029",targetState="estimating_distance",cond=whenRequest("detect_container"))
+					transition(edgeName="t030",targetState="recalibrating",cond=whenRequest("recalibrate_sonar"))
 				}	 
 				state("estimating_distance") { //this:State
 					action { //it:State

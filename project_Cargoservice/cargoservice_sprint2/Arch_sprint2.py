@@ -39,7 +39,7 @@ with Diagram('sprint2Arch', show=False, outformat='png', graph_attr=graphattr) a
      sys >> Edge( label='hold_status', **evattr, decorate='true', fontcolor='darkgreen') >> ioport
      sys >> Edge( label='service_status', **evattr, decorate='true', fontcolor='darkgreen') >> ioport
      ioport >> Edge(color='magenta', style='solid', decorate='true', label='<request_to_load<font color="darkgreen"> retrylater rejected engaged</font> &nbsp; >',  fontcolor='magenta') >> cargoservice
-     cargoservice >> Edge(color='magenta', style='solid', decorate='true', label='<moverobot<font color="darkgreen"> moverobotdone moverobotfailed</font> &nbsp; >',  fontcolor='magenta') >> robotsmart
+     cargoservice >> Edge(color='magenta', style='solid', decorate='true', label='<moverobot<font color="darkgreen"> moverobotdone moverobotfailed</font> &nbsp; tuneAtHome<font color="darkgreen"> tuneDone</font> &nbsp; >',  fontcolor='magenta') >> robotsmart
      cargoservice >> Edge(color='magenta', style='solid', decorate='true', label='<detect_container<font color="darkgreen"> container_detected sonar_timeout sonar_failure</font> &nbsp; recalibrate_sonar<font color="darkgreen"> sonar_recalibrated</font> &nbsp; >',  fontcolor='magenta') >> sonar_handler
      cargoservice >> Edge(color='magenta', style='solid', decorate='true', label='<setdirection<font color="darkgreen"> setdirectiondone</font> &nbsp; >',  fontcolor='magenta') >> robotmnemo
      cargoservice >> Edge(color='magenta', style='solid', decorate='true', label='<ask_for_slot<font color="darkgreen"> slot_assigned hold_full</font> &nbsp; ask_for_point<font color="darkgreen"> point_found point_not_found</font> &nbsp; >',  fontcolor='magenta') >> hold

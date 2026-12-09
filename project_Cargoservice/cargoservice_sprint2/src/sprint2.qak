@@ -32,6 +32,8 @@ Reply moverobotdone  :  moverobotdone(ARG) for moverobot
 Reply moverobotfailed:  moverobotfailed(PLANDONE, PLANTODO) for moverobot
 Request setdirection:dir(D)
 Reply setdirectiondone : pos(PX,PY) for setdirection
+Request tuneAtHome:tuneAtHome(ARG)
+Reply tuneDone:tuneDone(ARG) for tuneAtHome
 
 Event service_status:service_status(ARG)
 Event hold_status:hold_status(STATUS)
@@ -52,6 +54,7 @@ QActor cargoservice context ctx_cargoservice{
 		var Is_engaged = false
 		var Slot_id: String = ""
 		val Robot_path = mutableListOf<String>()
+		var robotFailed = 0
 		var Target = ""
 		var Direction = ""
 		var Session = ""
@@ -59,7 +62,6 @@ QActor cargoservice context ctx_cargoservice{
 	
 	State setup initial{
 		println("CARGOSERVICE | Starting") color green
-		forward robotsmart -m setrobotstate : setpos(0,0,down)
 		println("CARGOSERVICE | Waiting for io port connection") color green
 	} Transition t20
 	whenMsg link_webgui -> send_status
@@ -82,7 +84,7 @@ QActor cargoservice context ctx_cargoservice{
             Session = ""
             
 		#]
-		
+		forward robotsmart -m setrobotstate : setpos(0,0,down)
         forward led_handler -m stop_blinking:stop_blinking(0)
 	    
 		println("CARGOSERVICE | Ready") color green
@@ -151,7 +153,8 @@ QActor cargoservice context ctx_cargoservice{
 		forward hold -m change_slot_status:change_slot_status(ioport, BOOKED)
         request sonar_handler -m detect_container:detect_container(0)
 
-    } Goto wait_sonar
+    } Goto container_ready
+    //Goto wait_sonar
 
 
     State wait_sonar {
@@ -198,7 +201,7 @@ QActor cargoservice context ctx_cargoservice{
 	
 	State get_point{
 		[#
-			Target = Robot_path.removeAt(0)
+			Target = Robot_path.firstOrNull() ?: ""
 		#]
 		
 		request hold -m ask_for_point:ask_for_point($Target)
@@ -240,7 +243,13 @@ QActor cargoservice context ctx_cargoservice{
     } Transition t4
         whenReply moverobotdone and [# Direction.isNotBlank() #] -> moverobotdone
         whenReply moverobotdone and [# Direction.isBlank() #] -> setdirectiondone
+        whenReply moverobotfailed -> handle_error
         whenRequest request_to_load and [# Io_port_occupied #] -> retry_wait_robot
+        
+    State handle_error{
+    	println("CARGOSERVICE | Going home") color green
+    	[# Robot_path.add(0, "home") #]
+    }Goto get_point if[# robotFailed++ == 0 #] else disengaged
         
     // retrylater solo finchè il container è ancora nell'IOPort (il robot non l'ha ancora prelevato)
     State retry_wait_robot {
@@ -259,15 +268,26 @@ QActor cargoservice context ctx_cargoservice{
 	// movimento completato
 	State setdirectiondone{
 		println("CARGOSERVICE | DDR direction set to $Direction") color green
+		[# Robot_path.removeFirstOrNull() #]
 		delay 2000
 		if [# Target == "ioport" #]{
 			[# Io_port_occupied = false #]
 			forward hold -m change_slot_status:change_slot_status(ioport, FREE)
 		}
+		
 	} Goto marking_container
         if [# Target == "slot5" #]
-        else check_reserved_slot
-
+        else check_tune
+        
+	State check_tune{
+		
+	} Goto tune_done if[# Target == "home" #] else check_reserved_slot
+	
+	State tune_done{
+		println("CARGOSERVICE | Tuning the robot...") color green
+		request robotsmart -m tuneAtHome:tuneAtHome(0)
+	} Transition tune
+	whenReply tuneDone -> check_reserved_slot
 
     State check_reserved_slot {
 

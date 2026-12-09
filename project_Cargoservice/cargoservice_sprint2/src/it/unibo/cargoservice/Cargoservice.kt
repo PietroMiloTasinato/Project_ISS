@@ -35,6 +35,7 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 				var Is_engaged = false
 				var Slot_id: String = ""
 				val Robot_path = mutableListOf<String>()
+				var robotFailed = 0
 				var Target = ""
 				var Direction = ""
 				var Session = ""
@@ -42,7 +43,6 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 				state("setup") { //this:State
 					action { //it:State
 						CommUtils.outgreen("CARGOSERVICE | Starting")
-						forward("setrobotstate", "setpos(0,0,down)" ,"robotsmart" ) 
 						CommUtils.outgreen("CARGOSERVICE | Waiting for io port connection")
 						//genTimer( actor, state )
 					}
@@ -73,6 +73,7 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 						            Robot_path.clear()
 						            Session = ""
 						            
+						forward("setrobotstate", "setpos(0,0,down)" ,"robotsmart" ) 
 						forward("stop_blinking", "stop_blinking(0)" ,"led_handler" ) 
 						CommUtils.outgreen("CARGOSERVICE | Ready")
 						//genTimer( actor, state )
@@ -171,7 +172,7 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition( edgeName="goto",targetState="wait_sonar", cond=doswitch() )
+					 transition( edgeName="goto",targetState="container_ready", cond=doswitch() )
 				}	 
 				state("wait_sonar") { //this:State
 					action { //it:State
@@ -246,7 +247,7 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 				state("get_point") { //this:State
 					action { //it:State
 						
-									Target = Robot_path.removeAt(0)
+									Target = Robot_path.firstOrNull() ?: ""
 						request("ask_for_point", "ask_for_point($Target)" ,"hold" )  
 						//genTimer( actor, state )
 					}
@@ -309,8 +310,23 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 					}))
 					transition(edgeName="t412",targetState="setdirectiondone",cond=whenReplyGuarded("moverobotdone",{ Direction.isBlank()  
 					}))
-					transition(edgeName="t413",targetState="retry_wait_robot",cond=whenRequestGuarded("request_to_load",{ Io_port_occupied  
+					transition(edgeName="t413",targetState="handle_error",cond=whenReply("moverobotfailed"))
+					transition(edgeName="t414",targetState="retry_wait_robot",cond=whenRequestGuarded("request_to_load",{ Io_port_occupied  
 					}))
+				}	 
+				state("handle_error") { //this:State
+					action { //it:State
+						CommUtils.outgreen("CARGOSERVICE | Going home")
+						 Robot_path.add(0, "home")  
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="get_point", cond=doswitchGuarded({ robotFailed++ == 0  
+					}) )
+					transition( edgeName="goto",targetState="disengaged", cond=doswitchGuarded({! ( robotFailed++ == 0  
+					) }) )
 				}	 
 				state("retry_wait_robot") { //this:State
 					action { //it:State
@@ -335,11 +351,12 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t1014",targetState="setdirectiondone",cond=whenReply("setdirectiondone"))
+					 transition(edgeName="t1015",targetState="setdirectiondone",cond=whenReply("setdirectiondone"))
 				}	 
 				state("setdirectiondone") { //this:State
 					action { //it:State
 						CommUtils.outgreen("CARGOSERVICE | DDR direction set to $Direction")
+						 Robot_path.removeFirstOrNull()  
 						delay(2000) 
 						if(  Target == "ioport"  
 						 ){ Io_port_occupied = false  
@@ -352,8 +369,31 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 					}	 	 
 					 transition( edgeName="goto",targetState="marking_container", cond=doswitchGuarded({ Target == "slot5"  
 					}) )
-					transition( edgeName="goto",targetState="check_reserved_slot", cond=doswitchGuarded({! ( Target == "slot5"  
+					transition( edgeName="goto",targetState="check_tune", cond=doswitchGuarded({! ( Target == "slot5"  
 					) }) )
+				}	 
+				state("check_tune") { //this:State
+					action { //it:State
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="tune_done", cond=doswitchGuarded({ Target == "home"  
+					}) )
+					transition( edgeName="goto",targetState="check_reserved_slot", cond=doswitchGuarded({! ( Target == "home"  
+					) }) )
+				}	 
+				state("tune_done") { //this:State
+					action { //it:State
+						CommUtils.outgreen("CARGOSERVICE | Tuning the robot...")
+						request("tuneAtHome", "tuneAtHome(0)" ,"robotsmart" )  
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition(edgeName="tune16",targetState="check_reserved_slot",cond=whenReply("tuneDone"))
 				}	 
 				state("check_reserved_slot") { //this:State
 					action { //it:State
