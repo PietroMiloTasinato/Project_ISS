@@ -172,7 +172,7 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition( edgeName="goto",targetState="container_ready", cond=doswitch() )
+					 transition( edgeName="goto",targetState="wait_sonar", cond=doswitch() )
 				}	 
 				state("wait_sonar") { //this:State
 					action { //it:State

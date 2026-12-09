@@ -153,8 +153,7 @@ QActor cargoservice context ctx_cargoservice{
 		forward hold -m change_slot_status:change_slot_status(ioport, BOOKED)
         request sonar_handler -m detect_container:detect_container(0)
 
-    } Goto container_ready
-    //Goto wait_sonar
+    } Goto wait_sonar
 
 
     State wait_sonar {
