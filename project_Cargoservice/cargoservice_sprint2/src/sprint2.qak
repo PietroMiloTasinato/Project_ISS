@@ -23,9 +23,6 @@ Reply container_detected:container_detected(ARG) for detect_container
 Reply sonar_timeout:sonar_timeout(ARG) for detect_container
 Reply sonar_failure:sonar_failure(ARG) for detect_container
 
-Request recalibrate_sonar:recalibrate_sonar(ARG)
-Reply sonar_recalibrated:sonar_recalibrated(ARG) for recalibrate_sonar
-
 Dispatch setrobotstate: setpos(X,Y,D)
 Request moverobot: moverobot(TARGETX, TARGETY,STEPTIME)
 Reply moverobotdone  :  moverobotdone(ARG) for moverobot
@@ -91,7 +88,7 @@ QActor cargoservice context ctx_cargoservice{
 	} Transition t0
 		whenMsg link_webgui -> send_status
 		whenRequest request_to_load -> start_engage
-		whenReply sonar_recalibrated -> sonar_reset
+
 		
 	State start_engage{
 		onMsg(request_to_load:request_to_load(Session)){
@@ -173,6 +170,8 @@ QActor cargoservice context ctx_cargoservice{
     
     State handle_sonar_timeout {
     	forward hold -m change_slot_status:change_slot_status($Slot_id, FREE)
+   		forward hold -m change_slot_status:change_slot_status(ioport, FREE)
+    	
     	//println("CARGOSERVICE | Sonar timeout") color yellow
 
     } Goto disengaged
@@ -182,15 +181,8 @@ QActor cargoservice context ctx_cargoservice{
 			System_out_of_service = true 
 		#]
 		forward hold -m change_slot_status:change_slot_status($Slot_id, FREE)
-		emit service_status:service_status($System_out_of_service)
-		request sonar_handler -m recalibrate_sonar:recalibrate_sonar(0)
-		
-	} Goto disengaged
-	
-	State sonar_reset{
-		[# 
-			System_out_of_service = false 
-		#]
+		forward hold -m change_slot_status:change_slot_status(ioport, FREE)
+		replyTo request_to_load with rejected:rejected($Session)
 		emit service_status:service_status($System_out_of_service)
 		
 	} Goto disengaged
@@ -543,7 +535,6 @@ QActor sonar_handler context ctx_cargoservice{
 		println("SONAR_HANDLER | Ready") color magenta
 	} Transition t0
 		whenRequest detect_container -> estimating_distance
-		whenRequest recalibrate_sonar -> recalibrating
 	
 	State estimating_distance{
 
@@ -575,21 +566,6 @@ QActor sonar_handler context ctx_cargoservice{
 	
 	} Goto idle
         
-	State recalibrating {
-		
-		println("SONAR_HANDLER | Sonar recalibration") color magenta
-		[#
-			val msg = unibo.basicomm23.utils.CommUtils.buildRequest("sonar_handler", "recalibrate_sonar", "recalibrate_sonar", "picow")
-			var reply = Conn?.request(msg)
-			println(reply)
-			val msgId = reply?.msgId() ?: ""
-		#]
-		
-		if[# msgId == "p_sonar_recalibrated" #] {
-			println("SONAR_HANDLER | Sonar operational") color magenta
-			replyTo recalibrate_sonar with sonar_recalibrated:sonar_recalibrated(0)
-		}
-	}
 }
 
 QActor led_handler context ctx_cargoservice{

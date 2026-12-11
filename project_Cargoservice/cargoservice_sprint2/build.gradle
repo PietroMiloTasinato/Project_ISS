@@ -215,7 +215,7 @@ task hold(type: JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     main = 'it.unibo.ctx_hold.MainCtx_holdKt'
 }
-
+*/
 
 task webgui(type: JavaExec) {
     group = "Execution"
@@ -223,7 +223,7 @@ task webgui(type: JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     main = 'webserver.WebServer'
 }
-*/
+
 /*
 //TODO
 tasks.register('copyReport', Copy) {

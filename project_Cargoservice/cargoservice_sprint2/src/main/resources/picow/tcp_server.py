@@ -30,6 +30,9 @@ async def measure():
     for i in range(30):
         distance = sensor.distance
         print("distanza rilevata dal sonar: {}, {}".format(distance, i))
+        if distance > DFREE/2 and distance < DFREE:
+            fail_flag = 0
+            container_flag = 0
         if distance < DFREE / 2:
             fail_flag = 0
             if container_flag == 2:
@@ -42,11 +45,6 @@ async def measure():
             fail_flag += 1
         await asyncio.sleep(1)
     return "p_sonar_timeout"
-
-async def recalibrate():
-    while sensor.distance > DFREE:
-        print("distanza rilevata: {}, deve essere <= {}".format(sensor.distance, DFREE))
-        await asyncio.sleep(0.5)
 
 async def handle_sonar(reader, writer):
     n = 1
@@ -61,9 +59,6 @@ async def handle_sonar(reader, writer):
             print("Messaggio ricevuto:", request)
             if "start_measure" in request:
                 outcome = await measure()
-            elif "recalibrate_sonar" in request:
-                await recalibrate()
-                outcome = "p_sonar_recalibrated"
             else:
                 continue
             msg = reply(outcome, n)
