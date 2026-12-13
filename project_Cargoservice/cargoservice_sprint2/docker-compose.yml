@@ -1,0 +1,16 @@
+services:
+  cargoservice:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    command: ["./gradlew", "run"]
+
+  webgui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8010:8010"
+    command: ["./gradlew", "webgui"]

@@ -201,21 +201,6 @@ task run0(type: JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     main = 'it.unibo.ctx_cargoservice.MainCtx_cargoserviceKt'
 }
-/*
-task cargoservice(type: JavaExec) {
-    group = "Execution"
-    description = "Run the main class with JavaExecTask"
-    classpath = sourceSets.main.runtimeClasspath
-    main = 'it.unibo.ctx_cargoservice.MainCtx_cargoserviceKt'
-}
-
-task hold(type: JavaExec) {
-    group = "Execution"
-    description = "Run the main class with JavaExecTask"
-    classpath = sourceSets.main.runtimeClasspath
-    main = 'it.unibo.ctx_hold.MainCtx_holdKt'
-}
-*/
 
 task webgui(type: JavaExec) {
     group = "Execution"
@@ -223,13 +208,3 @@ task webgui(type: JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     main = 'webserver.WebServer'
 }
-
-/*
-//TODO
-tasks.register('copyReport', Copy) {
-	println("copyReport")
-    from layout.buildDirectory.file("resources/logback.xml")
-    into layout.buildDirectory.dir("toArchive")
-}
-*/
-//gradlew run --warning-mode all
