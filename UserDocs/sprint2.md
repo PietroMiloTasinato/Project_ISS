@@ -108,20 +108,20 @@ Il `cargoservice` e la `hold` mantengono il ruolo dello Sprint1, il primo con la
 
 Il piano è definito sul modello dell'analisi. I casi 7–11 richiedono il Pico W.
 
-| #   | Stimolo                                       | Risultato atteso                                                                                              | Req.       |
-| --- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------- |
-| 1   | Pulsante della web-gui, sistema a riposo      | La web-gui mostra `Accepted` e lo slot                                                                        | R1, R4     |
-| 2   | Pulsante con hold piena                       | La web-gui mostra `Rejected`                                                                                  | R3         |
-| 3   | Pulsante con IOPort occupata                  | La web-gui mostra `Retry later`                                                                               | R2         |
-| 4   | Due web-gui collegate, pressione in una       | L'esito compare solo nel client che ha premuto; lo stato della hold in entrambi                               | R1, R8     |
-| 5   | Nuovo browser collegato a sistema già avviato | Mostra subito stato della hold e del servizio correnti                                                        | R8         |
-| 6   | Durante un carico                             | La tabella degli slot segue `FREE`, `BOOKED`, `OCCUPIED` per `ioport`, `slot5` e slot                         | R8         |
-| 7   | `D < DFREE/2` per ~3 s dopo l'accettazione    | `container_detected`: il robot inizia il trasporto                                                            | R6         |
-| 8   | Nessun container entro 30 s                   | `sonar_timeout`: torna a riposo, slot e `ioport` `FREE`, led spento                                           | R6         |
+| #   | Stimolo                                       | Risultato atteso                                                                                               | Req.       |
+| --- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------- |
+| 1   | Pulsante della web-gui, sistema a riposo      | La web-gui mostra `Accepted` e lo slot                                                                         | R1, R4     |
+| 2   | Pulsante con hold piena                       | La web-gui mostra `Rejected`                                                                                   | R3         |
+| 3   | Pulsante con IOPort occupata                  | La web-gui mostra `Retry later`                                                                                | R2         |
+| 4   | Due web-gui collegate, pressione in una       | L'esito compare solo nel client che ha premuto; lo stato della hold in entrambi                                | R1, R8     |
+| 5   | Nuovo browser collegato a sistema già avviato | Mostra subito stato della hold e del servizio correnti                                                         | R8         |
+| 6   | Durante un carico                             | La tabella degli slot segue `FREE`, `BOOKED`, `OCCUPIED` per `ioport`, `slot5` e slot                          | R8         |
+| 7   | `D < DFREE/2` per ~3 s dopo l'accettazione    | `container_detected`: il robot inizia il trasporto                                                             | R6         |
+| 8   | Nessun container entro 30 s                   | `sonar_timeout`: torna a riposo, slot e `ioport` `FREE`, led spento                                            | R6         |
 | 9   | `D > DFREE` per almeno 3 s                    | `sonar_failure`: richiesta in corso rifiutata, display `Out of service`; nuove richieste ricevono `retrylater` | R2, R8, R9 |
-| 10  | `D > DFREE` per meno di 3 s                   | Nessun cambio di stato                                                                                        | R9         |
-| 11  | Stato _engaged_                               | Il led lampeggia; si spegne al ritorno a riposo                                                               | R5         |
-| 12  | Fallimento di un movimento del robot          | Il robot torna in `home` e ritenta una volta; a un ulteriore fallimento il carico è abbandonato               | R7         |
+| 10  | `D > DFREE` per meno di 3 s                   | Nessun cambio di stato                                                                                         | R9         |
+| 11  | Stato _engaged_                               | Il led lampeggia; si spegne al ritorno a riposo                                                                | R5         |
+| 12  | Fallimento di un movimento del robot          | Il robot torna in `home` e ritenta una volta; a un ulteriore fallimento il carico è abbandonato                | R7         |
 
 Il piano comprende anche la verifica del collegamento tra web server e Context: l'avvio dei due processi in ordine diverso e la chiusura del canale tra i due devono portare, in entrambi i casi, a un collegamento stabilito o ripristinato.
 
@@ -208,6 +208,38 @@ docker compose -f robotsmart26.yaml up      # ambiente del robot
 ```
 
 Il Pico W va acceso prima del Context, perché gli handler aprono la connessione TCP alla creazione. L'ordine di avvio fra Context e web server è invece indifferente, grazie al ciclo di collegamento; il `cargoservice` resta in attesa del collegamento prima di accettare richieste.
+
+### Esecuzione in container Docker
+
+In alternativa all'avvio con Gradle, il nodo PC può girare in un container Docker. L'immagine `cargoservice:sprint2` contiene il Context `ctx_cargoservice` (porta 8000) e il web server con la web-gui (porta 8010) nello stesso container: i due processi si parlano su `localhost`, come nell'esecuzione con Gradle, e non serve alcuna modifica al modello. Restano fuori dal container l'ambiente del robot (`robotsmart26.yaml`) e il Pico W.
+
+I file si trovano in `project_Cargoservice/cargoservice_sprint2`:
+
+| File                   | Contenuto                                                                                                                                                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Dockerfile`           | Build in due fasi: compilazione con `gradle installDist` (JDK 17) e immagine finale con solo il JRE 17, le librerie, `sprint2.pl`, `sysRules.pl` e `src/main/resources` (letti a runtime con percorso relativo, ad esempio `HoldMap.json`) |
+| `docker-entrypoint.sh` | Imposta l'host del robot nella copia di `sprint2.pl` dentro il container, avvia il web server in background e il Context in primo piano                                                                                                    |
+| `docker-compose.yml`   | Costruisce l'immagine, pubblica le porte 8010 (web-gui) e 8000 (Context) e passa i parametri di rete                                                                                                                                       |
+
+Il contesto di build è la cartella `project_Cargoservice`, perché `build.gradle` legge le librerie Unibo da `../unibolibs`.
+
+Gli indirizzi dei nodi esterni sono scritti nel codice e nel modello (`127.0.0.1` per il Context del robot in `sprint2.pl`, `172.20.10.2` per il Pico W negli handler). Per non modificare i sorgenti sono quindi parametrizzati dall'esterno:
+
+| Parametro    | Quando            | Default                | Significato                                                                                                                           |
+| ------------ | ----------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `ROBOT_HOST` | Avvio             | `host.docker.internal` | Host del Context `ctx_smartrobot` (porta 8020): sostituisce `127.0.0.1` in `sprint2.pl`. Il default raggiunge il robot avviato sul PC |
+| `PICO_IP`    | Build (`--build`) | `172.20.10.2`          | IP del Pico W: sostituisce l'indirizzo nel codice di `Sonar_handler` e `Led_handler` prima della compilazione                         |
+
+Dalla cartella `project_Cargoservice/cargoservice_sprint2`:
+
+```bash
+docker compose -f robotsmart26.yaml up      # ambiente del robot, da avviare per primo
+docker compose up --build                   # container del cargoservice; poi aprire http://localhost:8010
+```
+
+Per usare un Pico W con un IP diverso: `PICO_IP=192.168.1.50 docker compose up --build` (in PowerShell: `$env:PICO_IP="192.168.1.50"; docker compose up --build`).
+
+Valgono le stesse regole di avvio del caso senza container: il robot e il Pico W vanno accesi prima, perché il Context apre le connessioni verso `ROBOT_HOST:8020` e verso il Pico W alla creazione degli attori. L'immagine compila il codice Kotlin generato in `src/it/unibo`, non il modello: dopo ogni modifica a `sprint2.qak` il codice va rigenerato e l'immagine ricostruita con `--build`.
 
 ## Piano di lavoro
 

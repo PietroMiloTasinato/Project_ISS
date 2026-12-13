@@ -28,7 +28,7 @@ class Ioport ( name: String, scope: CoroutineScope, isconfined: Boolean=false, i
 	}
 	override fun getBody() : (ActorBasicFsm.() -> Unit){
 		//val interruptedStateTransitions = mutableListOf<Transition>()
-		//IF actor.withobj !== null val actor.withobj.name� = actor.withobj.method�ENDIF
+		//IF actor.withobj !== null val actor.withobj.name» = actor.withobj.method»ENDIF
 		
 		        var IoportConn: unibo.basicomm23.interfaces.Interaction? = null
 		        var DisplayConn: unibo.basicomm23.interfaces.Interaction? = null
@@ -42,11 +42,11 @@ class Ioport ( name: String, scope: CoroutineScope, isconfined: Boolean=false, i
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t021",targetState="handle_press",cond=whenDispatch("press_button"))
-					transition(edgeName="t022",targetState="link_webgui",cond=whenDispatch("link_webgui"))
-					transition(edgeName="t023",targetState="completed",cond=whenDispatch("loading_completed"))
-					transition(edgeName="t024",targetState="update_display",cond=whenEvent("hold_status"))
-					transition(edgeName="t025",targetState="update_service",cond=whenEvent("service_status"))
+					 transition(edgeName="t020",targetState="handle_press",cond=whenDispatch("press_button"))
+					transition(edgeName="t021",targetState="link_webgui",cond=whenDispatch("link_webgui"))
+					transition(edgeName="t022",targetState="completed",cond=whenDispatch("loading_completed"))
+					transition(edgeName="t023",targetState="update_display",cond=whenEvent("hold_status"))
+					transition(edgeName="t024",targetState="update_service",cond=whenEvent("service_status"))
 				}	 
 				state("link_webgui") { //this:State
 					action { //it:State
@@ -77,9 +77,9 @@ class Ioport ( name: String, scope: CoroutineScope, isconfined: Boolean=false, i
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t126",targetState="accepted",cond=whenReply("engaged"))
-					transition(edgeName="t127",targetState="rejected_state",cond=whenReply("rejected"))
-					transition(edgeName="t128",targetState="retry_state",cond=whenReply("retrylater"))
+					 transition(edgeName="t125",targetState="accepted",cond=whenReply("engaged"))
+					transition(edgeName="t126",targetState="rejected_state",cond=whenReply("rejected"))
+					transition(edgeName="t127",targetState="retry_state",cond=whenReply("retrylater"))
 				}	 
 				state("accepted") { //this:State
 					action { //it:State

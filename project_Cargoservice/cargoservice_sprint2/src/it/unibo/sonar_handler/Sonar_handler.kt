@@ -28,7 +28,7 @@ class Sonar_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=f
 	}
 	override fun getBody() : (ActorBasicFsm.() -> Unit){
 		//val interruptedStateTransitions = mutableListOf<Transition>()
-		//IF actor.withobj !== null val actor.withobj.name� = actor.withobj.method�ENDIF
+		//IF actor.withobj !== null val actor.withobj.name» = actor.withobj.method»ENDIF
 		 val Conn = unibo.basicomm23.utils.ConnectionFactory.createClientSupport23(unibo.basicomm23.msg.ProtocolType.tcp, "172.20.10.2", "8012")  
 		return { //this:ActionBasciFsm
 				state("idle") { //this:State
@@ -39,8 +39,7 @@ class Sonar_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=f
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t029",targetState="estimating_distance",cond=whenRequest("detect_container"))
-					transition(edgeName="t030",targetState="recalibrating",cond=whenRequest("recalibrate_sonar"))
+					 transition(edgeName="t028",targetState="estimating_distance",cond=whenRequest("detect_container"))
 				}	 
 				state("estimating_distance") { //this:State
 					action { //it:State
@@ -70,24 +69,6 @@ class Sonar_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=f
 					sysaction { //it:State
 					}	 	 
 					 transition( edgeName="goto",targetState="idle", cond=doswitch() )
-				}	 
-				state("recalibrating") { //this:State
-					action { //it:State
-						CommUtils.outmagenta("SONAR_HANDLER | Sonar recalibration")
-						
-									val msg = unibo.basicomm23.utils.CommUtils.buildRequest("sonar_handler", "recalibrate_sonar", "recalibrate_sonar", "picow")
-									var reply = Conn?.request(msg)
-									println(reply)
-									val msgId = reply?.msgId() ?: ""
-						if(  msgId == "p_sonar_recalibrated"  
-						 ){CommUtils.outmagenta("SONAR_HANDLER | Sonar operational")
-						answer("recalibrate_sonar", "sonar_recalibrated", "sonar_recalibrated(0)"   )  
-						}
-						//genTimer( actor, state )
-					}
-					//After Lenzi Aug2002
-					sysaction { //it:State
-					}	 	 
 				}	 
 			}
 		}

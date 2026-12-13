@@ -28,7 +28,7 @@ class Hold ( name: String, scope: CoroutineScope, isconfined: Boolean=false, isd
 	}
 	override fun getBody() : (ActorBasicFsm.() -> Unit){
 		//val interruptedStateTransitions = mutableListOf<Transition>()
-		//IF actor.withobj !== null val actor.withobj.name� = actor.withobj.method�ENDIF
+		//IF actor.withobj !== null val actor.withobj.name» = actor.withobj.method»ENDIF
 		 val Hold = main.kotlin.Hold.Companion.createHoldFromConfig()  
 		return { //this:ActionBasciFsm
 				state("idle") { //this:State
@@ -40,10 +40,10 @@ class Hold ( name: String, scope: CoroutineScope, isconfined: Boolean=false, isd
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t017",targetState="get_slot",cond=whenRequest("ask_for_slot"))
-					transition(edgeName="t018",targetState="get_point",cond=whenRequest("ask_for_point"))
-					transition(edgeName="t019",targetState="update_map",cond=whenDispatch("change_slot_status"))
-					transition(edgeName="t020",targetState="send_status",cond=whenDispatch("link_webgui"))
+					 transition(edgeName="t016",targetState="get_slot",cond=whenRequest("ask_for_slot"))
+					transition(edgeName="t017",targetState="get_point",cond=whenRequest("ask_for_point"))
+					transition(edgeName="t018",targetState="update_map",cond=whenDispatch("change_slot_status"))
+					transition(edgeName="t019",targetState="send_status",cond=whenDispatch("link_webgui"))
 				}	 
 				state("send_status") { //this:State
 					action { //it:State

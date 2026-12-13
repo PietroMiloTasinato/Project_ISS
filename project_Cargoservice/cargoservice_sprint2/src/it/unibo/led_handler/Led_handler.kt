@@ -28,7 +28,7 @@ class Led_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=fal
 	}
 	override fun getBody() : (ActorBasicFsm.() -> Unit){
 		//val interruptedStateTransitions = mutableListOf<Transition>()
-		//IF actor.withobj !== null val actor.withobj.name� = actor.withobj.method�ENDIF
+		//IF actor.withobj !== null val actor.withobj.name» = actor.withobj.method»ENDIF
 		 val Conn = unibo.basicomm23.utils.ConnectionFactory.createClientSupport23(unibo.basicomm23.msg.ProtocolType.tcp, "172.20.10.2", "8014")  
 		return { //this:ActionBasciFsm
 				state("off") { //this:State
@@ -42,8 +42,8 @@ class Led_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=fal
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t031",targetState="on",cond=whenDispatch("start_blinking"))
-					transition(edgeName="t032",targetState="off",cond=whenDispatch("stop_blinking"))
+					 transition(edgeName="t029",targetState="on",cond=whenDispatch("start_blinking"))
+					transition(edgeName="t030",targetState="off",cond=whenDispatch("stop_blinking"))
 				}	 
 				state("on") { //this:State
 					action { //it:State
@@ -56,8 +56,8 @@ class Led_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=fal
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t133",targetState="off",cond=whenDispatch("stop_blinking"))
-					transition(edgeName="t134",targetState="on",cond=whenDispatch("start_blinking"))
+					 transition(edgeName="t131",targetState="off",cond=whenDispatch("stop_blinking"))
+					transition(edgeName="t132",targetState="on",cond=whenDispatch("start_blinking"))
 				}	 
 			}
 		}

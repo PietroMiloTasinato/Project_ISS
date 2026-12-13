@@ -19,8 +19,6 @@ request( detect_container, detect_container(ARG) ).
 reply( container_detected, container_detected(ARG) ).  %%for detect_container
 reply( sonar_timeout, sonar_timeout(ARG) ).  %%for detect_container
 reply( sonar_failure, sonar_failure(ARG) ).  %%for detect_container
-request( recalibrate_sonar, recalibrate_sonar(ARG) ).
-reply( sonar_recalibrated, sonar_recalibrated(ARG) ).  %%for recalibrate_sonar
 dispatch( setrobotstate, setpos(X,Y,D) ).
 request( moverobot, moverobot(TARGETX,TARGETY,STEPTIME) ).
 reply( moverobotdone, moverobotdone(ARG) ).  %%for moverobot

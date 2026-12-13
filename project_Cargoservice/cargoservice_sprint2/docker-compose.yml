@@ -1,16 +1,18 @@
+# docker compose up --build
+# Web-gui: http://localhost:8010
 services:
   cargoservice:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: .. # serve unibolibs/
+      dockerfile: cargoservice_sprint2/Dockerfile
+      args:
+        PICO_IP: ${PICO_IP:-172.20.10.2} # IP del Pico W
+    image: cargoservice:sprint2
+    environment:
+      ROBOT_HOST: ${ROBOT_HOST:-host.docker.internal}
+    extra_hosts:
+      - 'host.docker.internal:host-gateway' # necessario su Linux
     ports:
-      - "8000:8000"
-    command: ["./gradlew", "run"]
-
-  webgui:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    ports:
-      - "8010:8010"
-    command: ["./gradlew", "webgui"]
+      - '8010:8010' # web-gui
+      - '8000:8000' # Context (opzionale, per i test)
+    restart: unless-stopped
