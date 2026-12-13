@@ -5,6 +5,7 @@ bin/default
 .project
 .idea
 build
+!build/libs
 logs 
 
 log4jInfo.log
