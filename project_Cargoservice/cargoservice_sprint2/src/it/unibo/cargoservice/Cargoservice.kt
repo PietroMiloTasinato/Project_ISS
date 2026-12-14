@@ -28,7 +28,7 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 	}
 	override fun getBody() : (ActorBasicFsm.() -> Unit){
 		//val interruptedStateTransitions = mutableListOf<Transition>()
-		//IF actor.withobj !== null val actor.withobj.name» = actor.withobj.method»ENDIF
+		//IF actor.withobj !== null val actor.withobj.name� = actor.withobj.method�ENDIF
 		
 				var Io_port_occupied = false
 				var System_out_of_service = false
@@ -197,8 +197,10 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 				}	 
 				state("handle_sonar_timeout") { //this:State
 					action { //it:State
+						 val Reason = "'Sonar timeout'"  
 						forward("change_slot_status", "change_slot_status($Slot_id,FREE)" ,"hold" ) 
 						forward("change_slot_status", "change_slot_status(ioport,FREE)" ,"hold" ) 
+						forward("loading_completed", "loading_completed($Session,$Reason)" ,"ioport" ) 
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002
@@ -209,10 +211,11 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 				state("handle_sonar_failure") { //this:State
 					action { //it:State
 						 
-									System_out_of_service = true 
+									System_out_of_service = true
+									val Reason = "'Sonar failure'"
 						forward("change_slot_status", "change_slot_status($Slot_id,FREE)" ,"hold" ) 
 						forward("change_slot_status", "change_slot_status(ioport,FREE)" ,"hold" ) 
-						answer("request_to_load", "rejected", "rejected($Session)"   )  
+						forward("loading_completed", "loading_completed($Session,$Reason)" ,"ioport" ) 
 						emit("service_status", "service_status($System_out_of_service)" ) 
 						//genTimer( actor, state )
 					}
@@ -423,8 +426,9 @@ class Cargoservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fa
 				}	 
 				state("loading_completed") { //this:State
 					action { //it:State
+						 val Reason = "'Success'"  
 						CommUtils.outgreen("CARGOSERVICE | Loading completed")
-						forward("loading_completed", "loading_completed($Session)" ,"ioport" ) 
+						forward("loading_completed", "loading_completed($Session,$Reason)" ,"ioport" ) 
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002

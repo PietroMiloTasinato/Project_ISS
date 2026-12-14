@@ -177,7 +177,9 @@ public class WebServer {
 				obj.put("slot", "No slot assigned");
 			}
 			case "completed" -> {
-				obj.put("state", "No requests sent");
+				int secondArgIdx = message.msgContent().lastIndexOf(",");
+				String reason = message.msgContent().substring(secondArgIdx + 1, message.msgContent().length() - 1);
+				obj.put("state", reason.replace("'", ""));
 				obj.put("slot", "No slot assigned");
 			}
             default -> throw new IllegalArgumentException();

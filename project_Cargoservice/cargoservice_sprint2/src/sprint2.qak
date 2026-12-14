@@ -4,7 +4,7 @@ Request request_to_load: request_to_load(ARG)
 Reply retrylater: retrylater(ARG) for request_to_load
 Reply rejected: rejected(ARG) for request_to_load
 Reply engaged: engaged(Session, SLOT) for request_to_load
-Dispatch loading_completed:loading_completed(ARG)
+Dispatch loading_completed:loading_completed(ARG, MSG)
 
 Request ask_for_slot:ask_for_slot(ARG)
 Reply slot_assigned:slot_assigned(ID) for ask_for_slot
@@ -169,8 +169,10 @@ QActor cargoservice context ctx_cargoservice{
     } Goto check_target
     
     State handle_sonar_timeout {
+    	[# val Reason = "'Sonar timeout'" #]
     	forward hold -m change_slot_status:change_slot_status($Slot_id, FREE)
    		forward hold -m change_slot_status:change_slot_status(ioport, FREE)
+   		forward ioport -m loading_completed:loading_completed($Session, $Reason)
     	
     	//println("CARGOSERVICE | Sonar timeout") color yellow
 
@@ -178,11 +180,12 @@ QActor cargoservice context ctx_cargoservice{
 	
 	State handle_sonar_failure {
 		[# 
-			System_out_of_service = true 
+			System_out_of_service = true
+			val Reason = "'Sonar failure'"
 		#]
 		forward hold -m change_slot_status:change_slot_status($Slot_id, FREE)
 		forward hold -m change_slot_status:change_slot_status(ioport, FREE)
-		replyTo request_to_load with rejected:rejected($Session)
+		forward ioport -m loading_completed:loading_completed($Session, $Reason)
 		emit service_status:service_status($System_out_of_service)
 		
 	} Goto disengaged
@@ -307,8 +310,9 @@ QActor cargoservice context ctx_cargoservice{
     
     // caricamento completato
     State loading_completed {
+    	[# val Reason = "'Success'" #]
         println("CARGOSERVICE | Loading completed") color green
-        forward ioport -m loading_completed:loading_completed($Session)
+        forward ioport -m loading_completed:loading_completed($Session, $Reason)
     } Goto disengaged
 	
 }
@@ -457,11 +461,12 @@ QActor ioport context ctx_cargoservice {
     
     State completed {
 
-        onMsg(loading_completed:loading_completed(Session)) {
+        onMsg(loading_completed:loading_completed(Session, Msg)) {
 
             [#	
             	val Session = "'${payloadArg(0)}'"
-                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("ioport", "completed", "completed($Session)", "webgui")
+            	val Reason = "'${payloadArg(1)}'"
+                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("ioport", "completed", "completed($Session, $Reason)", "webgui")
                 IoportConn?.forward(msg)
             #]
 

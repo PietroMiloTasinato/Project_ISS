@@ -28,7 +28,7 @@ class Ioport ( name: String, scope: CoroutineScope, isconfined: Boolean=false, i
 	}
 	override fun getBody() : (ActorBasicFsm.() -> Unit){
 		//val interruptedStateTransitions = mutableListOf<Transition>()
-		//IF actor.withobj !== null val actor.withobj.name» = actor.withobj.method»ENDIF
+		//IF actor.withobj !== null val actor.withobj.name� = actor.withobj.method�ENDIF
 		
 		        var IoportConn: unibo.basicomm23.interfaces.Interaction? = null
 		        var DisplayConn: unibo.basicomm23.interfaces.Interaction? = null
@@ -102,11 +102,12 @@ class Ioport ( name: String, scope: CoroutineScope, isconfined: Boolean=false, i
 				}	 
 				state("completed") { //this:State
 					action { //it:State
-						if( checkMsgContent( Term.createTerm("loading_completed(ARG)"), Term.createTerm("loading_completed(Session)"), 
+						if( checkMsgContent( Term.createTerm("loading_completed(ARG,MSG)"), Term.createTerm("loading_completed(Session,Msg)"), 
 						                        currentMsg.msgContent()) ) { //set msgArgList
 									
 								            	val Session = "'${payloadArg(0)}'"
-								                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("ioport", "completed", "completed($Session)", "webgui")
+								            	val Reason = "'${payloadArg(1)}'"
+								                val msg = unibo.basicomm23.utils.CommUtils.buildDispatch("ioport", "completed", "completed($Session, $Reason)", "webgui")
 								                IoportConn?.forward(msg)
 								CommUtils.outyellow("IOPORT | Request completed: $Session")
 						}

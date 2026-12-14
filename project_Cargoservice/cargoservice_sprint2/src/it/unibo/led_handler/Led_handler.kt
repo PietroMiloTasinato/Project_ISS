@@ -28,7 +28,7 @@ class Led_handler ( name: String, scope: CoroutineScope, isconfined: Boolean=fal
 	}
 	override fun getBody() : (ActorBasicFsm.() -> Unit){
 		//val interruptedStateTransitions = mutableListOf<Transition>()
-		//IF actor.withobj !== null val actor.withobj.name» = actor.withobj.method»ENDIF
+		//IF actor.withobj !== null val actor.withobj.name� = actor.withobj.method�ENDIF
 		 val Conn = unibo.basicomm23.utils.ConnectionFactory.createClientSupport23(unibo.basicomm23.msg.ProtocolType.tcp, "172.20.10.2", "8014")  
 		return { //this:ActionBasciFsm
 				state("off") { //this:State

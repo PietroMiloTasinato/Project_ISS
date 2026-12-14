@@ -5,7 +5,7 @@ request( request_to_load, request_to_load(ARG) ).
 reply( retrylater, retrylater(ARG) ).  %%for request_to_load
 reply( rejected, rejected(ARG) ).  %%for request_to_load
 reply( engaged, engaged(Session,SLOT) ).  %%for request_to_load
-dispatch( loading_completed, loading_completed(ARG) ).
+dispatch( loading_completed, loading_completed(ARG,MSG) ).
 request( ask_for_slot, ask_for_slot(ARG) ).
 reply( slot_assigned, slot_assigned(ID) ).  %%for ask_for_slot
 reply( hold_full, hold_full(ARG) ).  %%for ask_for_slot
