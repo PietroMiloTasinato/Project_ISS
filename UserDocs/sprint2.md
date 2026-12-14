@@ -81,7 +81,7 @@ Il web server e il Context possono essere lanciati in qualsiasi ordine, e la com
 
 ### Più client e sessioni
 
-Con più web-gui collegate (Q11) l'esito di una richiesta deve arrivare al client che l'ha fatta: se fosse diffuso a tutti, un client mostrerebbe lo slot assegnato a un altro. Il `cargoservice` risponde a `ioport` e non conosce i browser, quindi a ogni client è associato un identificativo di sessione che accompagna la richiesta e che il `cargoservice` restituisce senza interpretarlo in tutte le reply (`engaged(Session, SLOT)`, `rejected(Session)`, `retrylater(Session)`). Il web server lo usa per recapitare l'esito alla sola sessione corrispondente. Al termine del ciclo il `cargoservice` comunica con `loading_completed(Session)` che la richiesta è conclusa, e la web-gui di quel client torna allo stato iniziale, perché non continui a mostrare un'accettazione già evasa.
+Con più web-gui collegate (Q11) l'esito di una richiesta deve arrivare al client che l'ha fatta: se fosse diffuso a tutti, un client mostrerebbe lo slot assegnato a un altro. Il `cargoservice` risponde a `ioport` e non conosce i browser, quindi a ogni client è associato un identificativo di sessione che accompagna la richiesta e che il `cargoservice` restituisce senza interpretarlo in tutte le reply (`engaged(Session, SLOT)`, `rejected(Session)`, `retrylater(Session)`). Il web server lo usa per recapitare l'esito alla sola sessione corrispondente. Al termine del ciclo il `cargoservice` comunica con `loading_completed(Session, Reason)` che la richiesta è conclusa, e la web-gui di quel client torna allo stato iniziale, perché non continui a mostrare un'accettazione già evasa.
 
 ### Il modello dell'analisi
 
@@ -145,7 +145,7 @@ Il **`sonar_handler`** comunica con il Pico W tramite una connessione TCP (porta
 
 Il **`led_handler`** si collega alla porta `8014` del Pico W e ha due stati: in `off`, iniziale, invia il dispatch `stop_blink`, in `on` invia `blink_led`; `start_blinking` porta in `on` e `stop_blinking` in `off`. Il codice è [qui](https://github.com/PietroMiloTasinato/Project_ISS/blob/main/project_Cargoservice/cargoservice_sprint2/src/sprint2.qak#L571-L599).
 
-L'attore **`ioport`** gestisce tre flussi. Alla `press_button(Session)` invia `request_to_load(Session)` al `cargoservice` e, alla reply, inoltra al web server `accepted(Session, slot)`, `rejected(Session)` o `retrylater(Session)` sul canale `/ioport`. Al `loading_completed` inoltra `completed(Session)` sullo stesso canale. Agli eventi `hold_status` e `service_status` risponde con `update_hold` e `update_service` sul canale `/display`; per il servizio traduce il valore booleano in `Service working` oppure `Out of service`. Allo `link_webgui` apre i due canali WebSocket verso `localhost:8010` e propaga `link_webgui` a `hold` e `cargoservice`. Il codice è [qui](https://github.com/PietroMiloTasinato/Project_ISS/blob/main/project_Cargoservice/cargoservice_sprint2/src/sprint2.qak#L392-L527).
+L'attore **`ioport`** gestisce tre flussi. Alla `press_button(Session)` invia `request_to_load(Session)` al `cargoservice` e, alla reply, inoltra al web server `accepted(Session, slot)`, `rejected(Session)` o `retrylater(Session)` sul canale `/ioport`. Al `loading_completed` inoltra `completed(Session, Reason)` sullo stesso canale. Agli eventi `hold_status` e `service_status` risponde con `update_hold` e `update_service` sul canale `/display`; per il servizio traduce il valore booleano in `Service working` oppure `Out of service`. Allo `link_webgui` apre i due canali WebSocket verso `localhost:8010` e propaga `link_webgui` a `hold` e `cargoservice`. Il codice è [qui](https://github.com/PietroMiloTasinato/Project_ISS/blob/main/project_Cargoservice/cargoservice_sprint2/src/sprint2.qak#L392-L527).
 
 ### Web-gui e web server
 
@@ -179,7 +179,7 @@ sequenceDiagram
     IO->>W: accepted(sessione, slotN) | rejected | retrylater (/ioport)
     W->>B: {"state": ..., "slot": ...} solo alla sessione
     Note over CS,H: durante il carico: change_slot_status verso hold, che emette hold_status
-    CS->>IO: loading_completed(sessione)
+    CS->>IO: loading_completed(sessione, motivo)
     IO->>W: completed(sessione) (/ioport)
 ```
 
@@ -192,11 +192,11 @@ Alla Request `start_measure` il servizio del sonar campiona la distanza una volt
 
 ### Modello Architetturale di Progetto
 
-Siccome il modello architetturale non è stato modificato nella parte di progetto, rimandiamo a quello elaborato nella parte di [Analisi](#il-modello-dellanalisi)
+Siccome il modello architetturale non è stato modificato nella parte di progetto, rimandiamo a quello elaborato nella parte di [Analisi](#il-modello-dellanalisi).
 
 ## Testing
 
-Non è stata realizzata una classe di test dedicata allo Sprint2. I casi del piano dipendono da stimoli fisici (ostacoli davanti al sonar per durate precise, fallimenti del robot) e dal tempo, e sono quindi stati verificati in fase di deployment sul sistema completo, replicando uno per uno i casi elencati nel Piano di Test. Per la web-gui si sono avviati Context e web server, aperti uno o due browser e osservati i campi e la tabella della pagina. Per sonar e led, con il Pico W collegato, si sono posti ostacoli davanti al sonar per le durate indicate e si sono osservati le console (`SONAR_HANDLER | Container detected`, `timeout`, `failure`, `CARGOSERVICE | Retry later: service unavailable`), il display e il led.
+Non è stata realizzata una classe di test dedicata allo Sprint2. I casi del piano di test dipendono da stimoli fisici (ad es. ostacoli davanti al sonar o blinking del led sul Pico W) e dal tempo, quindi stati verificati in fase di deployment sul sistema completo, replicando uno per uno i casi elencati nella sezione **Piano di Test**. Per testare la web-gui, si sono avviati Context e web server e osservati che i campi si fossero aggiornati correttamente. Per quanto riguarda invece il sonar e il led, con il Pico W collegato, si sono posti ostacoli davanti al sonar per le durate indicate e si sono osservati i risultati in console.
 
 Tutti i casi hanno dato l'esito atteso: il ciclo di carico si conclude correttamente, compresa la gestione dei casi di errore (timeout del sonar, guasto del sonar, fallimento del movimento del robot). Per il core business restano di riferimento i test dello Sprint1, eseguiti sul progetto `cargoservice_sprint1`; la copia di `Sprint1Test.java` presente nel progetto dello Sprint2 non è stata adattata ai nuovi attori e non fa parte delle verifiche di questo sprint.
 
@@ -216,9 +216,9 @@ Il Pico W va acceso prima del Context, perché gli handler aprono la connessione
 
 ### Esecuzione in container Docker
 
- In alternativa all'avvio con Gradle, il nodo PC può girare in un container Docker. L'immagine `cargoservice:sprint2` contiene il Context `ctx_cargoservice` (porta 8000) e il web server con la web-gui (porta 8010) nello stesso container: i due processi si parlano su `localhost`, come nell'esecuzione con Gradle, e non serve alcuna modifica al modello. Resta fuori dal container il codice del Pico W, ma siccome le interfaccie sono incluse nel container, è sufficiente seguire le indicazioni riportate sotto per ottenere un programma eseguibile.
+ In alternativa all'avvio con Gradle, il nodo PC insieme al ambiente del robot possono girare in un container Docker. Infatti, l'immagine `cargoservice:sprint2` contiene il Context `ctx_cargoservice` (porta 8000), il web server con la web-gui (porta 8010) e `robotsmart26` nello stesso container. Resta fuori dal container il codice del Pico W, ma siccome le interfaccie sono incluse nel container, è sufficiente seguire le indicazioni riportate sotto per ottenere un programma eseguibile.
 
-I file si trovano in `project_Cargoservice/cargoservice_sprint2`:
+I file che realizzano il deployment su Docker, si trovano in `project_Cargoservice/cargoservice_sprint2`:
 
 | File                   | Contenuto                                                                                                                                                                                                                                  |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -239,7 +239,7 @@ Dalla cartella `project_Cargoservice/cargoservice_sprint2`:
 
 ```bash
 
-docker compose up --build                   # container del cargoservice; poi aprire http://localhost:8010
+docker compose up --build                   # poi aprire http://localhost:8010 per visualizzare la web-gui
 ```
 
 Per usare un Pico W con un IP diverso: `PICO_IP=192.168.1.50 docker compose up --build` (in PowerShell: `$env:PICO_IP="192.168.1.50"; docker compose up --build`) e inserire nel Pico W un nuovo file `secrets.py` con il seguente formato:
@@ -253,7 +253,7 @@ Valgono le stesse regole di avvio del caso senza container: il Pico W va acceso 
 
 ## Piano di lavoro
 
-Lo sprint è stato condotto analizzando prima i requisiti del sottoinsieme (R1–R9, assunzioni Q8–Q14) e il problema dell'integrazione dei dispositivi: gli handler per il Pico W, la collocazione della logica temporale sul dispositivo, la revisione del contratto, lo stato _Out of service_, il display come pubblicazione di eventi di stato, la gestione di più client con le sessioni e il fallimento del movimento del robot. Il risultato è stato formalizzato nel modello `sprint2.qak` e, prima del codice, è stato definito il Piano di Test. Il Project ha poi realizzato `sonar_handler`, `led_handler`, l'estensione del `cargoservice` e della `hold`, l'attore `ioport`, il web server, la web-gui e il programma del Pico W, seguito dalla verifica dei casi del piano in fase di deployment. Con questo sprint tutti i requisiti R1–R9 risultano realizzati.
+Lo sprint è stato condotto analizzando prima i requisiti del sottoinsieme (R1–R9, assunzioni Q8–Q14) e il problema dell'integrazione dei dispositivi: gli handler per il Pico W, la collocazione della logica temporale sul dispositivo, la revisione del contratto, lo stato _Out of service_, il display come pubblicazione di eventi di stato, la gestione di più client con le sessioni e il fallimento del movimento del robot. Il risultato è stato formalizzato nel modello `sprint2.qak` e, prima del codice, è stato definito il Piano di Test. Il Project ha poi realizzato `sonar_handler`, `led_handler`, l'estensione del `cargoservice` e della `hold`, l'attore `ioport`, il web server, la web-gui e il programma del Pico W, seguito dalla verifica dei casi del piano in fase di deployment. Con questo sprint tutti i requisiti R1–R9 risultano realizzati ed implementati.
 
 ## Team di lavoro
 
